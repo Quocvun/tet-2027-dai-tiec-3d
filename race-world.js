@@ -1,0 +1,219 @@
+import {RACE_GATES,RACE_LOGS,RACE_LENGTH} from './festival-state.js';
+import {driftingMist} from './festival-effects.js';
+const TAU=Math.PI*2;
+export function buildRace(w) {
+  const T=w.T,gold=w.mat(0xeab65e,{metalness:.68,roughness:.22});
+  const red=w.mat(0xb62730,{roughness:.35}),wood=w.mat(0x754027,{roughness:.57});
+  const leaf=w.mat(0x426e45),pink=w.mat(0xf09bb1,{emissive:0x381018});
+  const glow=w.mat(0xffbf66,{emissive:0xff8a29,emissiveIntensity:1.5});
+  const water=w.mesh(new T.PlaneGeometry(220,220),w.mat(0x23495a,{metalness:.55,roughness:.27}),0,-1,-42);
+  water.rotation.x=-Math.PI/2;w.reflectWater(-.985,-42);
+  w.mesh(new T.SphereGeometry(2.5,32,18),w.basic(0xffd69a),-7,5,-60);
+  for(let layer=0;layer<2;layer++) {
+    const geo=w.own(new T.PlaneGeometry(90,18,72,8)),p=geo.attributes.position;
+    for(let i=0;i<p.count;i++) {
+      const x=p.getX(i),v=(p.getY(i)+9)/18;
+      const ridge=5+Math.sin(x*.19+layer)*1.8+Math.sin(x*.43)*.8;
+      p.setXYZ(i,x,-1+Math.sin(v*Math.PI)*ridge,-65-layer*14-v*18);
+    }
+    geo.computeVertexNormals();w.root.add(new T.Mesh(geo,w.mat(layer?0x857184:0x625f71,{side:T.DoubleSide})));
+  }
+  for(const side of [-1,1]) {
+    w.box(w.root,w.mat(0x4e5542),side*15,-.75,-42,10,1.2,150);
+    w.box(w.root,wood,side*10.15,-.58,-42,.18,.25,150);
+  }
+  const shore=[],flowers=[],lights=[],posts=[],railSegments=[],bankLanterns=[],bankLanternCaps=[];
+  for(const side of [-1,1]) for(let i=0;i<110;i++) {
+    const z=15-i*1.5,x=side*(11.1+w.rand()*3.4),y=-.12+w.rand()*.5;
+    w.stamp(shore,x,y,z,.55,.35,.62,0,w.rand()*TAU,0,0x657b48);
+    if(i%3===0) {
+      w.stamp(flowers,x,y+.33,z,.18,.24,.18,0,0,0,0xf1a2b6);
+      w.stamp(lights,side*10.1,.15,z,.12,.22,.12,0,0,0,0xffc26b);
+    }
+  }
+  for(const side of [-1,1]) for(let i=0;i<55;i++) {
+    const z=13-i*2.85;
+    w.stamp(posts,side*10.23,.10,z,.09,.42,.09,0,0,0,0x9b6b3e);
+    w.stamp(bankLanterns,side*10.23,.87,z,.17,.30,.17,0,0,0,[0xe65342,0xf18642,0xe85a53][i%3]);
+    w.stamp(bankLanternCaps,side*10.23,1.06,z,.21,.075,.21,0,0,0,0xeab65e);
+  }
+  for(const side of [-1,1]) for(let i=0;i<40;i++) {
+    const z=12-i*3.9;
+    w.stamp(railSegments,side*10.23,.30,z,1,1,1,0,0,0,0x926943);
+  }
+  const banks=[
+    [w.batch(w.root,new T.SphereGeometry(1,8,6),w.mat(0xffffff),shore),shore],
+    [w.batch(w.root,new T.SphereGeometry(1,8,6),w.mat(0xffffff),flowers),flowers],
+    [w.batch(w.root,new T.SphereGeometry(1,8,6),w.basic(0xffffff),lights),lights],
+    [w.batch(w.root,new T.CylinderGeometry(1,1,1,8),w.mat(0xffffff,{roughness:.74}),posts),posts],
+    [w.batch(w.root,new T.BoxGeometry(.10,.12,3.9),w.mat(0xffffff,{roughness:.68}),railSegments),railSegments],
+    [w.batch(w.root,new T.CylinderGeometry(1,1,1,8),w.mat(0xffffff,{emissive:0x761612,emissiveIntensity:.55}),bankLanterns),bankLanterns],
+    [w.batch(w.root,new T.SphereGeometry(1,12,8),w.mat(0xffffff,{metalness:.56,roughness:.28}),bankLanternCaps),bankLanternCaps]
+  ];
+  const mist=driftingMist(w,Array.from({length:10},(_,i)=>[(i%2?1:-1)*9,.15,12-i*12,5,.85]));
+  const streaks=w.own(new T.PlaneGeometry(.035,1.1)),streakMat=w.own(new T.MeshBasicMaterial({
+    color:0xa5d8dc,transparent:true,opacity:.27,depthWrite:false,side:T.DoubleSide
+  }));
+  const streak=new T.InstancedMesh(streaks,streakMat,140),streakSeeds=[];
+  w.root.add(streak);
+  for(let i=0;i<140;i++)streakSeeds.push([(w.rand()-.5)*18,-w.rand()*100+14,.6+w.rand()*1.5]);
+  const temp=new T.Object3D(),matrix=new T.Matrix4();
+  const buoy=new T.Group();
+  w.cone(buoy,red,0,-.78,0,.18,.27,.25,12);
+  w.ball(buoy,glow,0,-.53,0,.11,.15,.11);
+  const buoys=[];
+  for(let d=-10;d<RACE_LENGTH+70;d+=14) for(const side of [-1,1]) {
+    const b=buoy.clone();w.root.add(b);buoys.push({b,d,side});
+  }
+  const gates=[];
+  for(const gate of [...RACE_GATES,{at:RACE_LENGTH,lane:0,finish:true}]) {
+    const g=w.group(),r=1.23;
+    for(const side of [-1,1]) {
+      w.cone(g,red,side*r,.05,0,.085,.13,2.2,14);
+      w.cone(g,gold,side*r,-.87,0,.19,.22,.18,14);
+      w.ball(g,glow,side*r,1.18,0,.15,.22,.15);
+    }
+    w.tube(g,gold,[[-r,1.05,0],[-r*.7,1.58,0],[0,1.84,0],[r*.7,1.58,0],[r,1.05,0]],.095);
+    w.box(g,gate.finish?gold:red,0,1.69,0,1.1,.26,.14);
+    const tex=w.label(gate.finish?'ĐÍCH':'CỔNG '+(gates.length+1),'#96282c','#ffe2a0',256,80);
+    w.mesh(new T.PlaneGeometry(1.0,.26),w.basic(0xffffff,{map:tex}),0,1.69,.085,g);
+    gates.push({g,gate});
+  }
+  const logs=[];
+  const log=new T.Group();
+  const trunk=w.cone(log,wood,0,-.76,0,.22,.25,1.5,12);trunk.rotation.z=Math.PI/2;
+  for(const side of [-1,1]) {
+    const cap=w.cone(log,gold,side*.75,-.76,0,.16,.16,.025,12);cap.rotation.z=Math.PI/2;
+  }
+  for(const v of RACE_LOGS){const g=log.clone();w.root.add(g);logs.push({g,v});}
+  const boat=w.group(),hull=w.mat(0x843d25,{roughness:.3,metalness:.15});
+  const verts=[],idx=[],rimL=[],rimR=[];
+  for(let i=0;i<=32;i++) {
+    const u=i/32,z=1.35-u*3.0,width=.55*Math.pow(Math.sin(Math.PI*u),.72)+.008;
+    const up=Math.pow(Math.abs(u*2-1),3)*.26;
+    for(const [x,y] of [[-width,-.43+up],[-width*.72,-.75+up],[0,-.94+up],[width*.72,-.75+up],[width,-.43+up]])verts.push(x,y,z);
+    if(i)for(let j=0;j<4;j++){const a=(i-1)*5+j,b=i*5+j;idx.push(a,b,a+1,b,b+1,a+1);}
+    rimL.push([-width,-.43+up,z]);rimR.push([width,-.43+up,z]);
+  }
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));geo.setIndex(idx);geo.computeVertexNormals();
+  w.mesh(geo,hull,0,0,0,boat);
+  w.tube(boat,gold,rimL,.028);w.tube(boat,gold,rimR,.028);
+  w.box(boat,wood,0,-.61,-.1,.77,.10,1.95);
+  w.box(boat,red,0,-.37,.25,.55,.36,.85);
+  for(let i=0;i<9;i++) {
+    const x=Math.sin(i*2.4)*.28,z=-.95+(i/9)*1.5,y=-.18+(i%3)*.07;
+    w.ball(boat,leaf,x,y-.09,z,.15,.06,.15);
+    for(let k=0;k<5;k++) {
+      const a=k*TAU/5;
+      const p=w.ball(boat,pink,x+Math.cos(a)*.065,y,z+Math.sin(a)*.065,.06,.11,.06);
+      p.rotation.z=Math.cos(a)*.5;
+    }
+  }
+  w.cone(boat,gold,0,-.06,.85,.07,.08,.75,10);
+  w.ball(boat,glow,0,.32,.85,.13,.2,.13);
+  for(const side of [-1,1]) for(const z of [.48,-.50]) {
+    const lantern=w.group(boat);lantern.position.set(side*.43,-.30,z);
+    w.cone(lantern,red,0,0,0,.10,.14,.22,8);
+    w.ring(lantern,gold,0,.14,0,.12,.012,true);
+    w.ball(lantern,glow,0,.02,.04,.045,.07,.045);
+    w.cone(lantern,gold,0,-.16,0,.02,.012,.12,8);
+  }
+  const rower=w.group(boat);rower.position.set(0,-.15,-.18);
+  const shirt=w.mat(0x287a79,{roughness:.64}),skin=w.mat(0xe6b28b,{roughness:.78});
+  const hair=w.mat(0x39271f,{roughness:.82}),straw=w.mat(0xd9ae64,{roughness:.78});
+  const rowerBody=w.group(rower);
+  w.ball(rowerBody,shirt,0,-.16,0,.24,.31,.18);
+  w.ball(rowerBody,red,0,.015,.14,.15,.06,.045);
+  const rowerHead=w.group(rower);rowerHead.position.set(0,.16,.02);
+  w.ball(rowerHead,skin,0,0,0,.17,.19,.15);
+  w.ball(rowerHead,hair,0,.105,-.035,.165,.10,.14);
+  for(const side of [-1,1]) {
+    w.ball(rowerHead,hair,side*.175,.005,-.01,.035,.07,.045);
+    w.ball(rowerHead,w.basic(0x2c211e),side*.067,.035,.145,.022,.028,.015);
+    w.ball(rowerHead,w.basic(0xffffff),side*.062,.043,.157,.007,.008,.005);
+  }
+  w.ball(rowerHead,skin,0,-.018,.15,.025,.035,.024);
+  w.tube(rowerHead,hair,[[-.045,-.085,.14],[0,-.102,.156],[.045,-.085,.14]],.009);
+  w.cone(rowerHead,straw,0,.19,0,.02,.26,.17,18);
+  w.ring(rowerHead,straw,0,.105,0,.25,.025,true);
+  const rowerArms=[];
+  for(const side of [-1,1]) {
+    const arm=w.group(rower);arm.position.set(side*.18,-.12,.04);
+    w.tube(arm,shirt,[[0,0,0],[side*.11,-.10,-.12],[side*.25,-.25,-.34]],.068);
+    w.ball(arm,skin,side*.25,-.25,-.34,.075,.075,.075);
+    rowerArms.push({arm,side});
+  }
+  const paddles=[];
+  for(const side of [-1,1]) {
+    const pivot=w.group(boat);pivot.position.set(side*.45,-.15,.15);paddles.push({pivot,side});
+    const shaft=w.tube(pivot,wood,[[0,0,0],[side*.12,-.05,-.42],[side*.31,-.10,-.75]],.035);
+    shaft.castShadow=true;
+    const blade=w.mesh(new T.CapsuleGeometry(.09,.42,4,8),wood,side*.31,-.10,-.78,pivot);
+    blade.rotation.x=Math.PI/2;blade.rotation.z=side*.22;
+    w.ring(pivot,gold,side*.31,-.10,-.78,.10,.01,false);
+  }
+  const wakes=[];
+  const foam=w.own(new T.LineBasicMaterial({color:0x9cd6dc,transparent:true,opacity:.5,depthWrite:false}));
+  for(let i=0;i<6;i++) {
+    const points=[];
+    for(let j=0;j<=42;j++) {
+      const a=j*TAU/42;points.push(new T.Vector3(Math.cos(a),0,Math.sin(a)*.38));
+    }
+    const line=new T.Line(w.own(new T.BufferGeometry().setFromPoints(points)),foam);
+    w.root.add(line);wakes.push(line);
+  }
+  const sprayGeo=w.own(new T.BufferGeometry()),count=160,seed=[];
+  sprayGeo.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(count*3),3));
+  for(let i=0;i<count;i++)seed.push([w.rand(),w.rand(),w.rand()]);
+  const sprayMat=w.own(new T.PointsMaterial({color:0xc0e4e9,size:.055,transparent:true,opacity:.7,depthWrite:false}));
+  const spray=new T.Points(sprayGeo,sprayMat);spray.frustumCulled=false;w.root.add(spray);
+  w.raceActor={boat,rower,rowerHead,rowerArms,paddles};
+  return (t,dt,s,m)=>{
+    const r=s.race,x=r.lane*3.8,travel=r.distance;
+    const impact=m&&r.slow>0?r.slow/1.5:0,boost=m&&r.boost>0?r.boost/1.6:0;
+    mist(t,m);
+    for(const [mesh,items] of banks) {
+      items.forEach((v,i)=>{
+        matrix.copy(v.matrix);
+        const z=v.matrix.elements[14];
+        matrix.elements[14]=((z+travel+150)%165)-150;
+        mesh.setMatrixAt(i,matrix);
+      });mesh.instanceMatrix.needsUpdate=true;
+    }
+    streakSeeds.forEach(([sx,sz,k],i)=>{
+      temp.position.set(sx,-.975,((sz+travel+100)%114)-100);
+      temp.rotation.set(-Math.PI/2,0,0);temp.scale.set(1,k,1);temp.updateMatrix();streak.setMatrixAt(i,temp.matrix);
+    });streak.instanceMatrix.needsUpdate=true;
+    if(w.reflect)w.reflect.material.uniforms.uTime.value=m?t:0;
+    boat.position.set(x,m?Math.sin(t*3)*.055:0,0);
+    boat.rotation.x=m?Math.sin(t*2.8)*.035+Math.sin(t*24)*.13*impact-boost*.035:0;
+    boat.rotation.z=m?(r.target-r.lane)*-.18+Math.sin(t*19)*.10*impact:0;
+    boat.rotation.y=m?(r.target-r.lane)*-.12+Math.sin(t*21)*.09*impact:0;
+    rowerBody.rotation.z=m?Math.sin(t*4.3)*.045+Math.sin(t*24)*.09*impact:0;
+    const finishPose=r.finished ? .16 : 0;
+    rowerHead.rotation.x=m?Math.sin(t*4.3)*.09-Math.sin(t*24)*.13*impact-finishPose:0;
+    rowerHead.rotation.y=m?Math.sin(t*1.5)*.2:0;
+    rowerHead.rotation.z=m?Math.sin(t*1.1)*.06+Math.sin(t*22)*.11*impact:0;
+    rowerArms.forEach(({arm,side},i)=>{
+      const stroke=Math.sin(t*4.3+i*Math.PI);
+      arm.rotation.x=m?stroke*.38:0;
+      arm.rotation.z=m?side*(r.finished?1.48+Math.sin(t*4.2+i)*.16:.12+Math.max(0,stroke)*.28):side*.12;
+    });
+    paddles.forEach(({pivot,side},i)=>{pivot.rotation.x=m?Math.sin(t*4.3+i*Math.PI)*.48:0;pivot.rotation.z=m?side*(.12+Math.sin(t*4.3+i*Math.PI)*.10):0;});
+    for(const {g,gate} of gates) {
+      const z=travel-gate.at;g.visible=z<15&&z>-105;g.position.set(gate.lane*3.8,0,z);
+    }
+    for(const {g,v} of logs){const z=travel-v.at;g.visible=z<13&&z>-95;g.position.set(v.lane*3.8,0,z);}
+    for(const {b,d,side} of buoys){const z=travel-d;b.visible=z<14&&z>-95;b.position.set(side*5.4,0,z);}
+    wakes.forEach((line,i)=>{
+      const p=(i/6+(m?travel:0)*.028)%1,k=.55+p*3;
+      line.position.set(x,-.97,.8+p*5.5);line.scale.set(k,1,1+p*1.6);
+    });
+    const pos=sprayGeo.attributes.position;
+    seed.forEach(([a,b,c],i)=>{
+      const p=(a+(m?t:0)*(.7+c*.5))%1;
+      pos.setXYZ(i,x+(b-.5)*p*3,-.88+Math.sin(p*Math.PI)*c*.4,.8+p*3);
+    });pos.needsUpdate=true;
+    w.camera(x*.58,3.8,8.1,x*.52,.15,-10,53);
+  };
+}
