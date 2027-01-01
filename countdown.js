@@ -1,6 +1,6 @@
 const clamp=(v)=>Math.max(0,Math.min(1,v));
 const smooth=(v)=>{v=clamp(v);return v*v*(3-2*v);};
-const STEP=1, TOTAL=STEP*10;
+const STEP=1, TOTAL=STEP*10, CELEBRATE=10;
 
 export function countdownFrame(t) {
   if(t>=TOTAL) return {text:'2027',progress:0,age:t-TOTAL,final:true};
@@ -9,6 +9,7 @@ export function countdownFrame(t) {
   return {text:String(10-index),progress:smooth((age-.68)/(.47)),age,final:false};
 }
 export const countdownDuration=TOTAL;
+export const celebrationDuration=CELEBRATE;
 
 // Tải font cục bộ và các bộ dựng hình trước khi bắt đầu đếm.
 export async function loadCountdown() {
@@ -28,11 +29,15 @@ export async function loadCountdown() {
 export class Countdown3D {
   constructor(T,space,assets) {
     this.T=T;this.space=space;this.assets=assets;this.key='';
-    this.previousFog=space.scene.fog;space.scene.fog=new T.FogExp2(0x211a30,.018);
-    const pmrem=new T.PMREMGenerator(space.renderer),room=new assets.RoomEnvironment();
-    this.environment=pmrem.fromScene(room,.04);
-    space.scene.environment=this.environment.texture;
-    room.dispose();pmrem.dispose();
+    this.previousFog=space.scene.fog;space.scene.fog=new T.FogExp2(0x1b1530,.017);
+    if(space.sharedEnv) {
+      space.scene.environment=space.sharedEnv;
+    } else {
+      const pmrem=new T.PMREMGenerator(space.renderer),room=new assets.RoomEnvironment();
+      this.environment=pmrem.fromScene(room,.04);
+      space.scene.environment=this.environment.texture;
+      room.dispose();pmrem.dispose();
+    }
     this.root=new T.Group();space.scene.add(this.root);
     this.number=new T.Group();this.root.add(this.number);
     const foil=document.createElement('canvas');foil.width=foil.height=512;
@@ -91,6 +96,107 @@ export class Countdown3D {
     this.shockRing.position.z=-.8;
     this.root.add(this.shockRing);
     this.rings.position.z=-1.5;
+
+    const ribCount=space.quality===0?260:520;
+    const ribPos=new Float32Array(ribCount*3),ribSeed=new Float32Array(ribCount);
+    for(let i=0;i<ribCount;i++) {
+      ribSeed[i]=i/ribCount;
+      ribPos.set([0,0,0],i*3);
+    }
+    const ribGeo=new T.BufferGeometry();
+    ribGeo.setAttribute('position',new T.BufferAttribute(ribPos,3));
+    ribGeo.setAttribute('aSeed',new T.BufferAttribute(ribSeed,1));
+    this.ribbonMat=new T.ShaderMaterial({
+      uniforms:{uTime:{value:0},uRatio:{value:1},uAlpha:{value:0}},
+      transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+      vertexShader:`
+        attribute float aSeed;
+        uniform float uTime,uRatio,uAlpha;
+        varying float vAlpha,vSeed;
+        void main(){
+          float arm=mod(floor(aSeed*2.0),2.0);
+          float a=aSeed*18.8495+uTime*2.4+arm*3.14159;
+          float rad=2.8+1.8*sin(aSeed*6.283+uTime*1.3);
+          vec3 p=vec3(cos(a)*rad,(aSeed-0.5)*7.5+sin(uTime*2.0+a)*0.45,sin(a)*rad*0.75-1.0);
+          vec4 mv=modelViewMatrix*vec4(p,1.0);
+          gl_Position=projectionMatrix*mv;
+          gl_PointSize=clamp((2.8+3.6*fract(aSeed*17.0))*uRatio*18.0/max(6.0,-mv.z),1.5,14.0);
+          vAlpha=uAlpha*(0.45+0.55*sin(aSeed*3.14159));
+          vSeed=fract(aSeed*7.0);
+        }`,
+      fragmentShader:`
+        varying float vAlpha,vSeed;
+        void main(){
+          float r=length(gl_PointCoord-0.5);
+          float a=exp(-r*r*22.0)*(1.0-smoothstep(0.36,0.5,r))*vAlpha;
+          vec3 col=mix(vec3(1.0,0.42,0.18),vec3(1.0,0.9,0.52),vSeed);
+          gl_FragColor=vec4(col*1.8,a);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`
+    });
+    this.ribbons=new T.Points(ribGeo,this.ribbonMat);
+    this.ribbons.frustumCulled=false;this.ribbons.visible=false;
+    this.root.add(this.ribbons);
+
+    this.celLanterns=new T.Group();this.celLanterns.visible=false;this.root.add(this.celLanterns);
+    const lShell=new T.MeshPhysicalMaterial({color:0xff7438,emissive:0xff4d14,emissiveIntensity:1.5,roughness:.35});
+    const lCap=new T.MeshStandardMaterial({color:0xf3c663,metalness:.8,roughness:.2});
+    const lGeo=new T.SphereGeometry(.22,12,10),cGeo=new T.CylinderGeometry(.14,.14,.04,10);
+    this.celLanternMats=[lShell,lCap,lGeo,cGeo];
+    this.celLanternSeeds=Array.from({length:space.quality===0?8:14},(_,i)=>{
+      const g=new T.Group();
+      const s=new T.Mesh(lGeo,lShell);s.scale.set(1,1.3,1);g.add(s);
+      const c=new T.Mesh(cGeo,lCap);c.position.y=.26;g.add(c);
+      this.celLanterns.add(g);
+      return {g,x:(i%2?1:-1)*(3.5+(i%5)*1.4),y:-6+(i*1.3)%10,z:-2-(i%4)*2.2,speed:.75+(i%3)*.25,phase:i*1.4};
+    });
+
+    const fwCols=[0xffd15c,0xff4d79,0x5be3ff,0x7cffb2,0xff9e44];
+    this.celBursts=Array.from({length:5},(_,bi)=>{
+      const fn=space.quality===0?160:320;
+      const fpos=new Float32Array(fn*3),fvel=new Float32Array(fn*3),fs=new Float32Array(fn);
+      for(let i=0;i<fn;i++) {
+        const a=i*2.399963,y=1-2*(i+.5)/fn,r=Math.sqrt(1-y*y),spd=2.4+Math.random()*2.6;
+        fpos.set([0,0,0],i*3);
+        fvel.set([Math.cos(a)*r*spd,y*spd,Math.sin(a)*r*spd],i*3);
+        fs[i]=Math.random();
+      }
+      const fg=new T.BufferGeometry();
+      fg.setAttribute('position',new T.BufferAttribute(fpos,3));
+      fg.setAttribute('aVelocity',new T.BufferAttribute(fvel,3));
+      fg.setAttribute('aSeed',new T.BufferAttribute(fs,1));
+      const fm=new T.ShaderMaterial({
+        uniforms:{uProgress:{value:0},uRatio:{value:1},uTint:{value:new T.Color(fwCols[bi%fwCols.length])}},
+        transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+        vertexShader:`
+          attribute vec3 aVelocity;attribute float aSeed;uniform float uProgress,uRatio;varying float vAlpha,vSeed;
+          void main(){
+            float p=clamp(uProgress,0.0,1.0);
+            vec3 q=aVelocity*(1.0-exp(-p*2.6))*1.45;
+            q.y-=p*p*1.4;
+            vec4 mv=modelViewMatrix*vec4(q,1.0);
+            gl_Position=projectionMatrix*mv;
+            gl_PointSize=clamp((2.5+4.2*aSeed)*uRatio*18.0/max(6.0,-mv.z),1.5,15.0);
+            vAlpha=(1.0-smoothstep(0.4,1.0,p))*(0.7+0.3*sin(p*25.0+aSeed*30.0));
+            vSeed=aSeed;
+          }`,
+        fragmentShader:`
+          uniform vec3 uTint;varying float vAlpha,vSeed;
+          void main(){
+            float r=length(gl_PointCoord-0.5);
+            float a=exp(-r*r*22.0)*(1.0-smoothstep(0.36,0.5,r))*vAlpha;
+            vec3 col=mix(uTint,vec3(1.0,0.92,0.6),vSeed*0.35);
+            gl_FragColor=vec4(col*2.0,a);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }`
+      });
+      const pts=new T.Points(fg,fm);
+      pts.position.set(((bi-2)*3.1),2.2+(bi%2)*1.6,-3.5-(bi%3)*1.8);
+      pts.frustumCulled=false;pts.visible=false;this.root.add(pts);
+      return {pts,fm,fg,offset:bi*1.45,cycle:2.4};
+    });
     const petal=new T.Shape();
     petal.moveTo(0,0);petal.bezierCurveTo(-.12,.06,-.13,.22,0,.31);
     petal.bezierCurveTo(.13,.22,.12,.06,0,0);
@@ -203,29 +309,55 @@ export class Countdown3D {
     const scale=Math.min(width*.79/this.bounds.x,height*.36/this.bounds.y);
     const enter=reduced?1:.84+.16*smooth(frame.age/.16);
     const beatPunch=reduced?0:Math.sin(Math.min(1,frame.age/.25)*Math.PI)*.04;
-    this.number.scale.setScalar(scale*(enter+beatPunch));
-    this.number.rotation.y=reduced?0:Math.sin(elapsed*.7)*.05;
+    const celScale=frame.final&&!reduced?1+.045*Math.sin(frame.age*2.2):1;
+    this.number.scale.setScalar(scale*(enter+beatPunch)*celScale);
+    this.number.rotation.y=reduced?0:frame.final?Math.sin(frame.age*.9)*.18:Math.sin(elapsed*.7)*.05;
+    this.number.position.y=frame.final&&!reduced?Math.sin(frame.age*1.6)*.18:0;
     const p=reduced?0:frame.progress;
     this.gold.opacity=1-smooth(p/.64);
+    this.gold.emissiveIntensity=frame.final?.42+.22*Math.sin(frame.age*3.1):.25;
     this.mesh.visible=this.gold.opacity>.015;
     this.dust.visible=p>0;
     this.particleMaterial.uniforms.uProgress.value=p;
     this.particleMaterial.uniforms.uRatio.value=this.space.renderer.getPixelRatio();
     if(this.burst) {
-      this.burst.visible=!reduced&&frame.age<2.5;
-      this.burst.material.uniforms.uProgress.value=clamp(frame.age/2.5);
+      this.burst.visible=!reduced&&frame.age<3.5;
+      this.burst.material.uniforms.uProgress.value=clamp(frame.age/3.5);
       this.burst.material.uniforms.uRatio.value=this.space.renderer.getPixelRatio();
+    }
+    this.ribbons.visible=!!frame.final&&!reduced;
+    if(this.ribbons.visible) {
+      this.ribbonMat.uniforms.uTime.value=frame.age;
+      this.ribbonMat.uniforms.uRatio.value=this.space.renderer.getPixelRatio();
+      this.ribbonMat.uniforms.uAlpha.value=smooth(frame.age/.8)*(1-smooth((frame.age-9.0)/1.0));
+    }
+    this.celLanterns.visible=!!frame.final;
+    if(this.celLanterns.visible) {
+      for(const l of this.celLanternSeeds) {
+        const y=((l.y+(reduced?2:frame.age*l.speed)+6)%13)-6;
+        l.g.position.set(l.x+(reduced?0:Math.sin(frame.age+l.phase)*.35),y,l.z);
+        l.g.rotation.y=reduced?0:frame.age*.4+l.phase;
+      }
+    }
+    for(const b of this.celBursts) {
+      const localAge=frame.final&&!reduced?(frame.age+b.offset)%b.cycle:-1;
+      b.pts.visible=frame.final&&!reduced&&frame.age>.15&&localAge>=0;
+      if(b.pts.visible) {
+        b.fm.uniforms.uProgress.value=localAge/b.cycle;
+        b.fm.uniforms.uRatio.value=this.space.renderer.getPixelRatio();
+      }
     }
     const r=Math.min(width*.43,height*(camera.aspect>1.1?.26:.35));
     this.rings.scale.setScalar(r);
-    this.rings.rotation.z=reduced?0:elapsed*(frame.final?.16:.055);
+    this.rings.rotation.z=reduced?0:elapsed*(frame.final?.2:.055);
     this.outerTorus.rotation.y=reduced?0:Math.sin(elapsed*.5)*.14;
     this.innerTorus.rotation.x=reduced?0:Math.cos(elapsed*.42)*.14;
-    const shockP=reduced?1:clamp(frame.age/.55);
+    const shockCycle=frame.final?frame.age%2.0:frame.age;
+    const shockP=reduced?1:clamp(shockCycle/.65);
     this.shockRing.visible=!reduced&&shockP<1;
-    this.shockRing.scale.setScalar(r*(.8+shockP*1.25));
-    this.shockMat.opacity=(1-shockP)*(frame.final?.55:.28);
-    this.ringMaterial.opacity=frame.final?.72:.34;
+    this.shockRing.scale.setScalar(r*(.8+shockP*1.45));
+    this.shockMat.opacity=(1-shockP)*(frame.final?.52:.28);
+    this.ringMaterial.opacity=frame.final?.78:.34;
     this.petals.visible=!reduced;
     if(!reduced) {
       const radiusX=Math.min(width*.48,height*.58),radiusY=Math.min(height*.45,width*.34);
@@ -248,9 +380,12 @@ export class Countdown3D {
   dispose() {
     this.clearNumber();this.space.scene.remove(this.root);
     this.space.scene.fog=this.previousFog;
-    this.space.scene.environment=null;this.environment.dispose();
+    this.space.scene.environment=null;this.environment?.dispose?.();
     this.rings.traverse(o=>o.geometry?.dispose());
     this.shockRing.geometry.dispose();this.shockMat.dispose();this.bezelMat.dispose();
+    this.ribbons.geometry.dispose();this.ribbonMat.dispose();
+    this.celLanternMats?.forEach(m=>m.dispose());
+    this.celBursts?.forEach(b=>{b.fg.dispose();b.fm.dispose();});
     this.ringMaterial.dispose();this.gold.dispose();this.foil.dispose();this.particleMaterial.dispose();
     this.petalGeometry.dispose();this.petalMaterial.dispose();this.petals.dispose();
   }

@@ -1,3 +1,4 @@
+const TAU=Math.PI*2;
 export const STAGES=[
   ['mc',16],['flowers',20],['tribute',20],['catch',35],['pigs',28],
   ['race',32],['wheel',14],['awards',16],['lanterns',24],['closing',Infinity],['end',Infinity]
@@ -39,7 +40,7 @@ export class FestivalState {
   get rules(){return MODES[this.mode]||MODES.classic;}
   setMode(mode){if(Object.hasOwn(MODES,mode))this.mode=mode;}
   enter(id) {
-    this.id=id;this.t=0;this.note='';this.noteUntil=0;this.nextSpawn=id==='catch'?.12:0;this.items=[];this.basket=.5;this.basketVel=0;
+    this.id=id;this.t=0;this.note='';this.noteUntil=0;this.nextSpawn=id==='catch'?.12:0;this.items=[];this.basket=.5;this.basketVel=0;this.feverUntil=0;this.caughtCoins=0;this.caughtEnvelopes=0;this.caughtBlossoms=0;
     this.pigs=[];this.pigCombo=0;this.pigComboUntil=0;this.lastHitPigIndex=-1;this.lastHitAt=-10;
     this.spin=null;this.prize='';this.burst=null;this.won=false;this.winUntil=0;this.keys.clear();
     if(id==='pigs')for(let i=0;i<9;i++)this.pigs.push({i,until:0,gold:false,up:false});
@@ -154,22 +155,29 @@ export class FestivalState {
       this.basket=Math.max(this.basketHalf,Math.min(1-this.basketHalf,this.basket+dir*dt*.85));
       this.basketVel=(this.basket-prevBasket)/Math.max(dt,1e-3);
       if(this.t>=this.nextSpawn&&this.t<this.duration-1) {
-        const isHazard=this.rand()<this.rules.hazard;
-        const kind=isHazard?'clock':this.rand()<.18?'coin':'envelope';
-        this.items.push({id:++this.serial,x:.07+this.rand()*.86,y:-.07,hazard:isHazard,kind,
+        const roll=this.rand();
+        const isHazard=roll<this.rules.hazard;
+        const kind=isHazard?'clock':roll<this.rules.hazard+.11?'blossom':roll<this.rules.hazard+.30?'coin':'envelope';
+        this.items.push({id:++this.serial,x:.07+this.rand()*.86,y:-.07,hazard:isHazard,kind,sway:this.rand()*TAU,
           speed:(.19+this.rand()*.13+this.t/this.duration*.12)*this.rules.pace});
-        this.nextSpawn=this.t+(.42-this.t/this.duration*.13)/this.rules.pace;
+        this.nextSpawn=this.t+(.40-this.t/this.duration*.12)/this.rules.pace;
       }
       for(let i=this.items.length-1;i>=0;i--) {
         const v=this.items[i],prev=v.y;v.y+=v.speed*dt;
-        if(prev<.81&&v.y>=.81&&Math.abs(v.x-this.basket)<this.basketHalf+.025) {
+        if(prev<.81&&v.y>=.81&&Math.abs(v.x-this.basket)<this.basketHalf+.028) {
           this.lastHit={x:this.basket,y:.81};
-          if(v.hazard){this.combo=0;this.feedback('Tránh deadline!');this.emitBurst('miss',this.basket,.81);this.effect('miss');}
+          if(v.hazard){this.combo=0;this.feverUntil=0;this.feedback('Tránh deadline!');this.emitBurst('miss',this.basket,.81);this.effect('miss');}
           else {
-            this.combo++;const mult=this.combo>=5?5:this.combo>=3?3:this.combo>=2?2:1;
-            const base=v.kind==='coin'?25:10,pts=base*mult;
-            this.catchScore+=pts;this.feedback((v.kind==='coin'?'✦ Tiền vàng +':'+')+pts+(mult>1?' · Combo ×'+mult:''));
-            this.emitBurst('gold',this.basket,.81);this.effect(v.kind==='coin'?'gold':'catch');this.checkWin();
+            this.combo++;if(v.kind==='blossom')this.feverUntil=this.t+4.5;
+            const fever=this.t<this.feverUntil?2:1;
+            const mult=this.combo>=5?5:this.combo>=3?3:this.combo>=2?2:1;
+            const base=v.kind==='blossom'?40:v.kind==='coin'?25:10,pts=base*mult*fever;
+            if(v.kind==='coin')this.caughtCoins++;else if(v.kind==='blossom')this.caughtBlossoms++;else this.caughtEnvelopes++;
+            this.catchScore+=pts;
+            const label=v.kind==='blossom'?'✦ Mai Vàng ×2! +':v.kind==='coin'?'✦ Tiền vàng +':'+';
+            this.feedback(label+pts+(mult>1?' · Combo ×'+mult:''));
+            this.emitBurst(v.kind==='blossom'?'win':'gold',this.basket,.81);
+            this.effect(v.kind==='envelope'?'catch':'gold');this.checkWin();
           }
           this.items.splice(i,1);
         }else if(v.y>1.08){if(!v.hazard)this.combo=0;this.items.splice(i,1);}
@@ -206,7 +214,7 @@ export class FestivalState {
       id:this.id,line:this.id==='mc'?LINES[Math.min(LINES.length-1,Math.floor(this.t/(16/LINES.length)))]:'',
       seconds:timed?Math.max(0,Math.ceil(this.duration-this.t)):0,
       score:this.id==='catch'?this.catchScore:this.id==='pigs'?this.pigScore:this.id==='race'?this.raceScore:this.total,
-      combo:this.combo,pigCombo:this.pigCombo,note:this.t<this.noteUntil?this.note:'',prize:this.prize,spinning:!!this.spin&&!this.spin.done,
+      combo:this.combo,fever:this.t<this.feverUntil,pigCombo:this.pigCombo,note:this.t<this.noteUntil?this.note:'',prize:this.prize,spinning:!!this.spin&&!this.spin.done,
       board:this.board,total:this.total,target:this.target(),won:this.won,celebrating:this.t<this.winUntil,
       results:this.results,mode:this.mode,
       race:this.id==='race'?{distance:Math.min(RACE_LENGTH,Math.floor(this.race.distance)),hits:this.race.hits,

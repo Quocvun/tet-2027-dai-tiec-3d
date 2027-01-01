@@ -15,19 +15,23 @@ export class FestivalWorld {
       shadowType:space.renderer.shadowMap.type,shadowAuto:space.renderer.shadowMap.autoUpdate};
     this.resources=new Set();this.seed=327;
     this.rand=()=>{this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;return this.seed/4294967296;};
-    const pm=new T.PMREMGenerator(space.renderer);
-    try {
-      const raw=atob(window.PARTY_ASSETS?.hdr||''),bytes=new Uint8Array(raw.length);
-      for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
-      const data=new assets.RGBELoader().parse(bytes.buffer);
-      const tex=new T.DataTexture(data.data,data.width,data.height,T.RGBAFormat,data.type);
-      tex.mapping=T.EquirectangularReflectionMapping;tex.colorSpace=T.LinearSRGBColorSpace;tex.needsUpdate=true;
-      this.env=pm.fromEquirectangular(tex);tex.dispose();
-    } catch {}
-    if(!this.env) {
-      const room=new assets.RoomEnvironment();this.env=pm.fromScene(room,.05);room.dispose();
+    if(space.sharedEnv) {
+      this.env=space.sharedEnv;this.ownsEnv=false;
+    } else {
+      const pm=new T.PMREMGenerator(space.renderer);
+      try {
+        const raw=atob(window.PARTY_ASSETS?.hdr||''),bytes=new Uint8Array(raw.length);
+        for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+        const data=new assets.RGBELoader().parse(bytes.buffer);
+        const tex=new T.DataTexture(data.data,data.width,data.height,T.RGBAFormat,data.type);
+        tex.mapping=T.EquirectangularReflectionMapping;tex.colorSpace=T.LinearSRGBColorSpace;tex.needsUpdate=true;
+        this.env=pm.fromEquirectangular(tex);tex.dispose();
+      } catch {}
+      if(!this.env) {
+        const room=new assets.RoomEnvironment();this.env=pm.fromScene(room,.05);room.dispose();
+      }
+      pm.dispose();this.ownsEnv=true;
     }
-    pm.dispose();
     space.scene.environment=this.env.texture;
     space.renderer.shadowMap.enabled=space.quality>0;
     space.renderer.shadowMap.type=T.PCFSoftShadowMap;
@@ -248,81 +252,95 @@ export class FestivalWorld {
       const bm=this.mesh(new T.CylinderGeometry(.08,1.5,6.8,24,1,true),beamMat,0,-3.2,0,sg);
       bm.castShadow=false;bm.receiveShadow=false;spotBeams.push({sg,side});
     }
-    const goat=this.group(),body=this.group(goat);
-    this.ball(body,fur,0,1.28,0,.70,.80,.54);
-    this.ball(body,cream,0,1.25,.38,.40,.58,.15);
-    this.ball(body,fur,0,1.93,.08,.47,.58,.42);
-    // Áo dài Tết gấm đỏ viền vàng cho MC Anh Dê.
-    const robeMat=this.mat(0xc21d2b,{roughness:.36,metalness:.14});
-    this.cone(body,robeMat,0,1.18,.02,.54,.86,1.16,24);
-    this.ring(body,gold,0,.61,.02,.85,.028,true);
+    const goat=this.group(),hips=this.group(goat);hips.position.set(0,.92,0);
+    const body=this.group(hips);
+    // Thân và áo dài Tết gấm đỏ viền vàng cho MC Anh Dê.
+    this.ball(body,fur,0,.38,0,.64,.74,.50);
+    this.ball(body,cream,0,.35,.35,.37,.54,.14);
+    this.ball(body,fur,0,1.02,.08,.44,.52,.39);
+    const robeMat=this.mat(0xc21d2b,{roughness:.34,metalness:.16});
+    this.cone(body,robeMat,0,.28,.02,.48,.82,1.16,28);
+    this.ring(body,gold,0,-.29,.02,.81,.03,true);
+    const sash=this.box(body,gold,.17,.68,.46,.14,.46,.055);sash.rotation.z=-.3;
+    const collar=this.ring(body,red,0,.90,.03,.38,.085,true);
     const medTex=this.texture(128,128,(c,w,h)=>{
       c.fillStyle='#c21d2b';c.fillRect(0,0,w,h);
       c.strokeStyle='#f5cf6e';c.lineWidth=6;c.beginPath();c.arc(64,64,46,0,TAU);c.stroke();
       c.fillStyle='#ffe28a';c.font='700 44px serif';c.textAlign='center';c.textBaseline='middle';c.fillText('27',64,66);
     });
-    this.mesh(new T.CircleGeometry(.21,24),this.basic(0xffffff,{map:medTex}),0,1.34,.73,body);
-    const head=this.group(goat);head.position.set(0,2.38,.16);
-    this.ball(head,fur,0,0,0,.61,.58,.52);
-    this.ball(head,cream,0,-.22,.4,.39,.26,.31);
-    this.ball(head,hoof,0,-.16,.65,.18,.09,.08);
-    this.tube(head,hoof,[[-.17,-.31,.65],[0,-.36,.69],[.17,-.31,.65]],.018);
-    const mouth=this.ball(head,this.mat(0x44252b),0,-.405,.665,.115,.025,.028);
-    for(const s of [-1,1]) {
-      this.ball(head,cream,s*.39,-.18,.36,.16,.12,.13);
-      this.tube(head,hoof,[[s*.17,.27,.43],[s*.29,.31,.44],[s*.40,.26,.39]],.022);
-    }
+    this.mesh(new T.CircleGeometry(.20,24),this.basic(0xffffff,{map:medTex}),0,.44,.70,body);
+    // Đuôi dê nhỏ linh hoạt phía sau.
+    const tail=this.group(body);tail.position.set(0,.02,-.56);
+    this.cone(tail,fur,0,.14,-.08,.035,.085,.34,10).rotation.x=-.7;
+    // Đầu và biểu cảm khuôn mặt chi tiết.
+    const head=this.group(body);head.position.set(0,1.46,.15);
+    this.ball(head,fur,0,0,0,.59,.56,.50);
+    this.ball(head,cream,0,-.21,.39,.38,.25,.30);
+    this.ball(head,hoof,0,-.15,.64,.16,.08,.07);
+    this.tube(head,hoof,[[-.16,-.29,.64],[0,-.34,.68],[.16,-.29,.64]],.017);
+    const mouth=this.ball(head,this.mat(0x4a232b),0,-.39,.65,.11,.024,.026);
+    const whiteEye=this.basic(0xfbf5e9),irisMat=this.mat(0x4b2f1c,{roughness:.25}),sparkle=this.basic(0xffffff);
     const eyes=[];
     for(const s of [-1,1]) {
-      const eye=this.group(head);eye.position.set(s*.29,.08,.43);eyes.push(eye);
-      this.ball(eye,hoof,0,0,0,.115,.145,.09);
-      this.ball(eye,this.basic(0xfff4cf),-.025,.052,.071,.026,.026,.018);
-      const ear=this.ball(head,fur,s*.66,-.02,-.06,.31,.15,.16);ear.rotation.z=s*.22;
-      const inner=this.ball(head,this.mat(0xc88a78),s*.71,-.005,.061,.19,.087,.06);inner.rotation.z=s*.22;
-      const curve=new T.CatmullRomCurve3([this.V(s*.31,.38,-.14),this.V(s*.44,.7,-.22),
-        this.V(s*.48,.94,-.4),this.V(s*.43,1.02,-.5)]);
-      const horn=new T.TubeGeometry(curve,24,.105,10,false),pos=horn.attributes.position,uv=horn.attributes.uv;
+      this.ball(head,cream,s*.37,-.17,.35,.15,.11,.12);
+      this.tube(head,hoof,[[s*.16,.26,.42],[s*.28,.31,.43],[s*.39,.25,.38]],.022);
+      const eye=this.group(head);eye.position.set(s*.28,.08,.42);eyes.push(eye);
+      this.ball(eye,whiteEye,0,0,0,.115,.135,.085);
+      this.ball(eye,irisMat,0,0,.042,.075,.09,.055);
+      this.ball(eye,hoof,0,0,.066,.044,.055,.04);
+      this.ball(eye,sparkle,-.024,.035,.086,.022,.022,.015);
+      const ear=this.ball(head,fur,s*.64,-.02,-.06,.30,.14,.15);ear.rotation.z=s*.22;
+      const inner=this.ball(head,this.mat(0xc88a78),s*.69,-.005,.058,.18,.082,.055);inner.rotation.z=s*.22;
+      const curve=new T.CatmullRomCurve3([this.V(s*.30,.37,-.14),this.V(s*.43,.68,-.22),
+        this.V(s*.46,.92,-.39),this.V(s*.41,1.0,-.48)]);
+      const horn=new T.TubeGeometry(curve,24,.10,10,false),pos=horn.attributes.position,uv=horn.attributes.uv;
       for(let i=0;i<pos.count;i++) {
         const u=uv.getX(i),p=curve.getPointAt(u),v=new T.Vector3().fromBufferAttribute(pos,i);
         v.sub(p).multiplyScalar((1-u)**.65+.025).add(p);pos.setXYZ(i,v.x,v.y,v.z);
       }
       horn.computeVertexNormals();this.mesh(horn,this.mat(0x93643c),0,0,0,head);
     }
-    this.cone(head,cream,0,-.53,.3,.11,.015,.35,12);
-    this.ring(body,red,0,1.8,.03,.4,.095,true);
-    this.box(body,gold,.18,1.59,.48,.15,.48,.06).rotation.z=-.32;
-    const legs=[],arms=[];
+    this.cone(head,cream,0,-.51,.29,.105,.015,.33,12);
+    // Chân khớp hông -> đầu gối -> móng (gập trước-sau tự nhiên, không chéo ngang).
+    const legs=[],knees=[];
     for(const s of [-1,1]) {
-      const leg=this.group(goat);leg.position.set(s*.35,.85,0);legs.push(leg);
-      this.ball(leg,fur,0,-.32,0,.19,.45,.19);
-      this.ball(leg,hoof,0,-.72,.05,.21,.15,.25);
-      const arm=this.group(body);arm.position.set(s*.62,1.67,.36);arms.push(arm);
-      this.ball(arm,robeMat,s*.12,-.33,.03,.17,.42,.17);
-      this.ball(arm,gold,s*.14,-.56,.05,.17,.105,.17);
-      this.ball(arm,hoof,s*.14,-.67,.05,.16,.15,.18);
+      const hip=this.group(hips);hip.position.set(s*.31,0,0);legs.push(hip);
+      this.ball(hip,fur,0,-.18,0,.17,.26,.17);
+      const knee=this.group(hip);knee.position.set(0,-.38,0);knees.push(knee);
+      this.ball(knee,fur,0,-.20,0,.14,.25,.14);
+      this.ball(knee,hoof,0,-.46,.05,.18,.13,.23);
     }
-    const mic=this.group(arms[1]);mic.position.set(.14,-.68,.37);
+    // Tay khớp vai -> khuỷu -> bàn tay; tay phải cầm micro trước ngực/cằm rõ nét, không chạm mắt.
+    const arms=[],elbows=[];
+    for(const s of [-1,1]) {
+      const shoulder=this.group(body);shoulder.position.set(s*.56,.80,.08);arms.push(shoulder);
+      this.ball(shoulder,robeMat,s*.04,-.18,0,.155,.24,.155);
+      const elbow=this.group(shoulder);elbow.position.set(s*.05,-.36,0);elbow.rotation.order='YXZ';elbows.push(elbow);
+      this.ball(elbow,robeMat,0,-.16,0,.14,.22,.14);
+      this.ball(elbow,gold,0,-.31,0,.145,.075,.145);
+      this.ball(elbow,hoof,0,-.39,.02,.135,.12,.15);
+    }
+    const mic=this.group(elbows[1]);mic.position.set(0,-.39,.11);mic.rotation.set(.92,0,-.18);
     this.attachModel(mic,'handheld-stage-microphone',{
-      x:0,y:-.18,z:0,scale:.42,
+      x:0,y:.15,z:0,scale:.55,
       fallback:(ph)=>{
-        this.mesh(new T.CylinderGeometry(.04,.04,.22,12),gold,0,.08,0,ph);
-        this.ball(ph,this.basic(0xffd36e),0,.21,0,.085,.09,.085);
+        this.mesh(new T.CylinderGeometry(.035,.035,.22,12),gold,0,.04,0,ph);
+        this.ball(ph,this.basic(0xffd36e),0,.17,0,.08,.085,.08);
       }
     });
-    const hat=this.group(head);hat.position.set(0,.55,-.02);
+    const hat=this.group(head);hat.position.set(0,.54,-.02);
     const straw=this.mat(0xd6a65c,{roughness:.8,side:T.DoubleSide});
-    const profile=[new T.Vector2(.78,0),new T.Vector2(.71,.055),new T.Vector2(.48,.22),
-      new T.Vector2(.21,.41),new T.Vector2(.015,.55)];
+    const profile=[new T.Vector2(.76,0),new T.Vector2(.69,.055),new T.Vector2(.46,.22),
+      new T.Vector2(.20,.40),new T.Vector2(.015,.53)];
     this.mesh(new T.LatheGeometry(profile,64),straw,0,0,0,hat);
-    this.ring(hat,gold,0,0,0,.77,.025,true);
-    for(let k=1;k<6;k++) this.ring(hat,straw,0,k*.082,0,.78*(1-k*.15),.009,true);
+    this.ring(hat,gold,0,0,0,.75,.024,true);
+    for(let k=1;k<6;k++) this.ring(hat,straw,0,k*.08,0,.76*(1-k*.15),.009,true);
     for(let k=0;k<28;k++) {
       const a=k*TAU/28;
-      this.tube(hat,gold,[[Math.cos(a)*.75,.012,Math.sin(a)*.75],
-        [Math.cos(a)*.4,.27,Math.sin(a)*.4],[0,.55,0]],.008);
+      this.tube(hat,gold,[[Math.cos(a)*.73,.012,Math.sin(a)*.73],
+        [Math.cos(a)*.38,.26,Math.sin(a)*.38],[0,.53,0]],.008);
     }
-    // Quai nón lụa đỏ.
-    this.tube(hat,red,[[-.42,.08,.16],[0,-.38,.38],[.42,.08,.16]],.016);
+    this.tube(hat,red,[[-.40,.07,.16],[0,-.36,.36],[.40,.07,.16]],.016);
     const tossCount=this.space.quality===0?28:48,petalGeo=this.petalGeometry();
     const tossMat=this.mat(0xffffff,{color:0xffb7c6,emissive:0x761c39,emissiveIntensity:.48,
       side:T.DoubleSide,roughness:.5});
@@ -334,34 +352,49 @@ export class FestivalWorld {
     }
     const back=this.group();
     for(let i=0;i<3;i++) this.ring(back,gold,0,1.8,-2.2-i*.12,2.1+i*.42,.014,false);
-    this.mcActor={root:goat,head,body,arms,legs,eyes,mouth,mic};
+    this.mcActor={root:goat,head,body,arms,elbows,legs,knees,eyes,mouth,mic};
     this.anim=(t,dt,s,m)=>{
-      const arrival=m?smooth(t/1.5):1;
-      goat.position.y=(m?Math.abs(Math.sin(t*4.1))*.105:0)+Math.sin(arrival*Math.PI)*.4;
-      goat.position.z=-2*(1-arrival);goat.scale.setScalar(.7+arrival*.3);
-      goat.rotation.y=m?Math.sin(t*1.25)*.16:0;
-      goat.rotation.z=m?Math.sin(t*2.1)*.045:0;
-      body.rotation.z=m?Math.sin(t*2.8)*.065:0;
-      body.rotation.y=m?Math.sin(t*1.9)*.12:0;
-      body.scale.y=1+(m?Math.sin(t*4.5)*.035:0);
-      head.rotation.x=m?Math.sin(t*3.7)*.11+Math.sin(t*8)*.025:0;
-      head.rotation.y=m?Math.sin(t*2.1)*.30+Math.sin(t*.67)*.09:0;
-      head.rotation.z=m?Math.sin(t*3.2)*.055:0;
-      arms[1].rotation.z=-2.82+(m?Math.sin(t*4.7)*.32:0);
-      arms[1].rotation.x=m?Math.sin(t*4.7)*.2:0;
-      arms[0].rotation.z=m?.15+Math.max(0,Math.sin(t*2.6+1))*2.65:.12;
-      arms[0].rotation.x=m?Math.sin(t*3.4+1)*.13:0;
-      legs.forEach((leg,i)=>{leg.rotation.z=m?Math.sin(t*4.3+i*Math.PI)*.29:0;});
+      const arrival=m?smooth(t/1.4):1;
+      const bounce=m?Math.abs(Math.sin(t*3.8))*.07:0;
+      goat.position.y=bounce+Math.sin(arrival*Math.PI)*.32;
+      goat.position.z=-2.2*(1-arrival);goat.scale.setScalar(.74+arrival*.26);
+      goat.rotation.y=m?Math.sin(t*1.15)*.16:0;
+      hips.rotation.z=m?Math.sin(t*1.9)*.03:0;
+      body.rotation.x=m?.04+Math.sin(t*3.8)*.035:0;
+      body.rotation.y=m?Math.sin(t*1.7)*.10:0;
+      body.scale.y=1+(m?Math.sin(t*3.8)*.025:0);
+      tail.rotation.y=m?Math.sin(t*9)*.38:0;
+      head.rotation.x=m?Math.sin(t*3.4)*.08+Math.sin(t*7.5)*.02:0;
+      head.rotation.y=m?Math.sin(t*1.9)*.26+Math.sin(t*.7)*.08:0;
+      head.rotation.z=m?Math.sin(t*2.6)*.045:0;
+      // Tay phải (arms[1]) gập tự nhiên đưa micro ra trước ngực/vai phải, rõ nét và không che mặt.
+      arms[1].rotation.x=m?-.38+Math.sin(t*3.6)*.07:-.38;
+      arms[1].rotation.z=.18;
+      elbows[1].rotation.x=m?-1.18+Math.sin(t*4.2)*.10:-1.18;
+      elbows[1].rotation.y=-.26;
+      elbows[1].rotation.z=-.12;
+      // Tay trái (arms[0]) vẫy chào nhiệt tình cùng khuỷu tay gập linh hoạt.
+      const wave=m?.5+.5*Math.sin(t*2.8):0;
+      arms[0].rotation.x=-.42-wave*.55;
+      arms[0].rotation.z=-.24-wave*.85;
+      elbows[0].rotation.x=-.45-wave*.75;
+      elbows[0].rotation.z=m?Math.sin(t*5.6)*.18:0;
+      // Hai chân nhún nhịp nhàng theo trục X (trước-sau).
+      legs.forEach((hip,i)=>{
+        const step=m?Math.sin(t*3.8+i*Math.PI):0;
+        hip.rotation.x=step*.24;
+        knees[i].rotation.x=Math.max(0,-step*.38+.08);
+      });
       eyes.forEach(e=>e.scale.y=m&&t%3.3>3.15?.12:1);
-      mouth.scale.y=.025*(m?.75+Math.abs(Math.sin(t*8.1))*.95:.75);
+      mouth.scale.y=.024*(m?.7+Math.abs(Math.sin(t*8.4))*.95:.7);
       back.rotation.z=m?t*.12:0;
       stageLanterns.forEach(l=>{l.h.rotation.z=m?Math.sin(t*1.8+l.phase)*.06:0;});
       spotBeams.forEach(({sg,side})=>{sg.rotation.z=side*(.38+(m?Math.sin(t*.85+side)*.18:0));});
       for(let i=0;i<tossCount;i++) {
         const seed=tossSeeds[i],age=m?(t+seed.phase)%8.5:0,active=m&&age<2.15;
         const fade=active?Math.min(1,age*5,(2.15-age)*3):0;
-        tossDummy.position.set(.61+seed.side*.12+age*.43,2.37+age*.9-age*age*.35,
-          .23+Math.sin(age*3+seed.spin)*.35);
+        tossDummy.position.set(-.64+seed.side*.12-age*.38,2.15+age*.92-age*age*.35,
+          .28+Math.sin(age*3+seed.spin)*.35);
         tossDummy.rotation.set(age*1.7,seed.spin+age*2.8,Math.sin(age*4+seed.spin));
         tossDummy.scale.set(.105*fade,.17*fade,.035*fade);tossDummy.updateMatrix();toss.setMatrixAt(i,tossDummy.matrix);
       }
@@ -386,7 +419,7 @@ export class FestivalWorld {
   reflectWater(y,z) {
     const T=this.T,size=this.space.quality>1?384:256;
     try {
-      this.reflect=new this.assets.Reflector(this.own(new T.PlaneGeometry(140,140)),{
+      this.reflect=new this.assets.Reflector(this.own(new T.PlaneGeometry(140,140,64,64)),{
         textureWidth:size,textureHeight:size,multisample:0,clipBias:.002,shader:waterShader
       });
       this.reflect.rotation.x=-Math.PI/2;this.reflect.position.set(0,y,z);this.root.add(this.reflect);
@@ -396,45 +429,136 @@ export class FestivalWorld {
   }
   tribute() {
     const T=this.T;
-    const sunX=this.space.camera.aspect<.8?-5:-11;
-    const sun=this.mesh(new T.SphereGeometry(2.2,48,24),this.basic(0xffdda0),sunX,3,-29);
-    const rayMat=this.own(new T.MeshBasicMaterial({color:0xffe2a3,transparent:true,opacity:.045,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}));
-    for(let r=0;r<3;r++) {
-      const ray=this.mesh(new T.ConeGeometry(3.2+r*1.1,16,24,1,true),rayMat,sunX+r*2.4,1.2,-27+r*2);
-      ray.rotation.z=-.38-r*.12;
+    const sunX=this.space.camera.aspect<.8?-4.5:-11.5;
+    this.mesh(new T.SphereGeometry(2.4,48,24),this.basic(0xffe1a6),sunX,3.8,-30);
+    const rayMat=this.own(new T.MeshBasicMaterial({color:0xffe2a3,transparent:true,opacity:.024,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}));
+    for(let r=0;r<4;r++) {
+      const ray=this.mesh(new T.ConeGeometry(4.2+r*1.4,22,24,1,true),rayMat,sunX+r*2.4,2.2,-29+r*2);
+      ray.rotation.z=-.36-r*.11;
     }
-    const water=this.mesh(new T.PlaneGeometry(150,150),this.mat(0x7497a4,{metalness:.68,roughness:.23}),0,-1,-18);
+    const water=this.mesh(new T.PlaneGeometry(150,150),this.mat(0x6e92a1,{metalness:.66,roughness:.24}),0,-1,-18);
     water.rotation.x=-Math.PI/2;
     this.reflectWater(-.985,-18);
-    const gold=this.mat(0xd5aa58,{metalness:.65}),pole=this.mat(0x86613b,{metalness:.45});
-    // Chùa Một Cột trang nghiêm giữa hồ sen và lư hương đồng tưởng niệm ở tiền cảnh.
-    this.attachModel(this.root,'one-pillar-pagoda',{x:-7.8,y:-.98,z:-15,scale:5.4,ry:.36});
-    const altarStone=this.mat(0x524854,{roughness:.68,metalness:.18});
-    this.box(this.root,altarStone,-3.6,-.72,-3.2,1.6,.56,1.6);
-    this.box(this.root,gold,-3.6,-.41,-3.2,1.68,.06,1.68);
-    this.attachModel(this.root,'han-dynasty-incense-burner',{x:-3.6,y:-.38,z:-3.2,scale:1.45});
+    const gold=this.mat(0xe1b45a,{metalness:.76,roughness:.22}),pole=this.mat(0x86613b,{metalness:.45});
+    const marble=this.mat(0xefe6d8,{roughness:.42,metalness:.08}),crimson=this.mat(0x8e1924,{roughness:.36,metalness:.14});
+    const darkWood=this.mat(0x4a241c,{roughness:.48}),roofTile=this.mat(0x6d1b20,{roughness:.38,metalness:.18});
+    const stone=this.mat(0x655c69,{roughness:.66,metalness:.12});
+
+    // Đài Tưởng Niệm 3D trung tâm giữa hồ sen linh thiêng.
+    const monument=this.group();monument.position.set(0,-.98,-6.2);
+    this.cone(monument,stone,0,.18,0,4.6,5.1,.36,8);
+    this.cone(monument,marble,0,.52,0,3.9,4.3,.34,8);
+    this.ring(monument,gold,0,.71,0,3.88,.045,true);
+    // Bậc thềm và thảm đỏ nghi lễ hướng về phía trước.
+    for(let step=0;step<4;step++) {
+      this.box(monument,marble,0,.1+step*.16,3.8-step*.52,2.6-.14*step,.16,.58);
+      this.box(monument,crimson,0,.19+step*.16,3.8-step*.52,1.5,.02,.56);
+    }
+    // Lan can đá hoa sen hai bên thềm.
+    for(const s of [-1,1]) {
+      for(let i=0;i<5;i++) {
+        const a=s*(.38+i*.32),rx=Math.sin(a)*3.7,rz=Math.cos(a)*3.7;
+        this.cone(monument,marble,rx,.98,rz,.08,.10,.56,8);
+        this.ball(monument,gold,rx,1.30,rz,.11,.11,.11);
+      }
+      // Bốn cột sơn son thếp vàng nâng mái đình hai tầng.
+      for(const zOff of [-1.15,1.15]) {
+        this.cone(monument,crimson,s*1.58,2.25,zOff,.13,.16,3.1,20);
+        this.cone(monument,gold,s*1.58,.78,zOff,.20,.22,.16,16);
+        this.ring(monument,gold,s*1.58,3.62,zOff,.15,.03,true);
+      }
+    }
+    // Mái đình cong hai tầng truyền thống và đài sen vàng trên đỉnh.
+    this.cone(monument,roofTile,0,3.96,0,1.72,2.95,.68,4);
+    monument.children[monument.children.length-1].rotation.y=Math.PI/4;
+    this.cone(monument,gold,0,3.65,0,2.78,2.86,.08,4);
+    monument.children[monument.children.length-1].rotation.y=Math.PI/4;
+    this.cone(monument,roofTile,0,4.58,0,.45,1.95,.62,4);
+    monument.children[monument.children.length-1].rotation.y=Math.PI/4;
+    this.cone(monument,gold,0,5.08,0,.04,.22,.42,12);
+    this.ball(monument,gold,0,5.32,0,.13,.16,.13);
+    // Phông nhung đỏ và vầng hào quang sen vàng phía sau Chân dung Bác.
+    this.box(monument,crimson,0,2.25,-.92,2.25,2.6,.14);
+    this.ring(monument,gold,0,2.45,-.80,1.08,.045,false);
+    this.ring(monument,this.basic(0xffe192),0,2.45,-.81,1.22,.02,false);
+    // Khung Chân dung 3D trang trọng của Chủ tịch Hồ Chí Minh.
+    const portraitUrl=window.partyPhoto||window.PARTY_ASSETS?.portrait||'./assets/ho-chi-minh.jpg';
+    const portraitTex=this.texture(384,480,(c,w,h)=>{
+      const bg=c.createLinearGradient(0,0,0,h);bg.addColorStop(0,'#5e161d');bg.addColorStop(1,'#380a10');
+      c.fillStyle=bg;c.fillRect(0,0,w,h);
+    });
+    const loadPortrait=(src)=>{
+      const img=new Image();img.crossOrigin='anonymous';
+      img.onload=()=>{
+        const c=portraitTex.image.getContext('2d'),w=portraitTex.image.width,h=portraitTex.image.height;
+        c.clearRect(0,0,w,h);
+        const sc=Math.max(w/img.width,h/img.height),dw=img.width*sc,dh=img.height*sc;
+        c.drawImage(img,(w-dw)/2,(h-dh)*.35,dw,dh);
+        const vg=c.createRadialGradient(w/2,h*.45,w*.26,w/2,h*.48,w*.76);
+        vg.addColorStop(0,'rgba(255,235,190,0)');vg.addColorStop(1,'rgba(44,10,14,.55)');
+        c.fillStyle=vg;c.fillRect(0,0,w,h);
+        c.strokeStyle='#f2cb72';c.lineWidth=10;c.strokeRect(10,10,w-20,h-20);
+        portraitTex.needsUpdate=true;
+      };
+      img.src=src;
+    };
+    loadPortrait(portraitUrl);
+    this.box(monument,gold,0,2.45,-.44,1.66,2.04,.14);
+    this.mesh(new T.PlaneGeometry(1.44,1.82),this.basic(0xffffff,{map:portraitTex}),0,2.45,-.35,monument);
+    // Bia đá khắc chữ vàng trước bệ tượng.
+    const plaqueTex=this.label('ĐỜI ĐỜI NHỚ ƠN CHỦ TỊCH HỒ CHÍ MINH','#75121c','#ffe69b',720,120);
+    this.box(monument,gold,0,1.12,.58,2.5,.42,.12);
+    this.mesh(new T.PlaneGeometry(2.38,.36),this.basic(0xffffff,{map:plaqueTex}),0,1.12,.65,monument);
+    // Hai đài lửa bất diệt rực sáng hai bên thềm Đài Tưởng Niệm.
+    const flameMat=this.own(new T.MeshBasicMaterial({color:0xffbe52,transparent:true,opacity:.88}));
+    const flames=[];
+    for(const s of [-1,1]) {
+      this.cone(monument,stone,s*2.15,.95,1.85,.28,.38,.58,12);
+      this.cone(monument,gold,s*2.15,1.32,1.85,.40,.22,.22,16);
+      const fl=this.cone(monument,flameMat,s*2.15,1.68,1.85,.02,.20,.56,12);
+      flames.push({fl,phase:s*.9});
+      const flLight=new T.PointLight(0xffb556,3.2,8);flLight.position.set(s*2.15,1.75,1.85);monument.add(flLight);
+    }
+    const altarLight=new T.PointLight(0xffe1a4,4.5,14);altarLight.position.set(0,3.2,.8);monument.add(altarLight);
+
+    // Chùa Một Cột bên trái & Nhà Sàn gỗ Bác Hồ nép mình bên rặng tre bên phải.
+    this.attachModel(this.root,'one-pillar-pagoda',{x:-7.6,y:-.98,z:-13.5,scale:5.6,ry:.38});
+    const stilt=this.group();stilt.position.set(7.4,-.98,-12.2);stilt.rotation.y=-.42;
+    this.box(stilt,stone,0,.16,0,5.2,.32,3.4);
+    for(const px of [-2.0,-.7,.7,2.0]) for(const pz of [-1.2,1.2]) this.cone(stilt,darkWood,px,1.2,pz,.10,.12,2.1,10);
+    this.box(stilt,darkWood,0,2.22,0,4.8,.16,3.0);
+    this.box(stilt,this.mat(0x8e5e3c,{roughness:.6}),0,2.95,0,4.2,1.35,2.5);
+    this.cone(stilt,roofTile,0,4.15,0,2.0,3.2,.95,4).rotation.y=Math.PI/4;
+    this.attachModel(this.root,'potted-lucky-bamboo',{x:5.0,y:-.65,z:-9.8,scale:1.9});
+    this.attachModel(this.root,'potted-lucky-bamboo',{x:9.4,y:-.65,z:-11.2,scale:2.1,ry:-.6});
+
+    // Lư hương đồng đặt trang trọng bên thềm trái cùng ba nén hương tỏa khói thiêng (không che bia chữ vàng).
+    this.box(this.root,stone,-2.45,-.72,-2.5,1.45,.52,1.45);
+    this.box(this.root,gold,-2.45,-.43,-2.5,1.54,.06,1.54);
+    this.attachModel(this.root,'han-dynasty-incense-burner',{x:-2.45,y:-.40,z:-2.5,scale:1.42});
     const stickMat=this.mat(0x8b1e24,{roughness:.6}),tipMat=this.basic(0xff9b42);
     for(let k=-1;k<=1;k++) {
-      this.cone(this.root,stickMat,-3.6+k*.08,.75,-3.2,.01,.012,.45,8);
-      this.ball(this.root,tipMat,-3.6+k*.08,.98,-3.2,.022,.022,.022);
+      this.cone(this.root,stickMat,-2.45+k*.08,.75,-2.5,.01,.012,.48,8);
+      this.ball(this.root,tipMat,-2.45+k*.08,.99,-2.5,.024,.024,.024);
     }
     const smokeTex=this.texture(64,64,(c,w,h)=>{
       const g=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);
-      g.addColorStop(0,'rgba(255,245,228,.45)');g.addColorStop(1,'rgba(255,245,228,0)');
+      g.addColorStop(0,'rgba(255,245,228,.5)');g.addColorStop(1,'rgba(255,245,228,0)');
       c.fillStyle=g;c.fillRect(0,0,w,h);
     });
-    const smokeSprites=Array.from({length:12},(_,i)=>{
-      const sm=this.own(new T.SpriteMaterial({map:smokeTex,transparent:true,opacity:.22,depthWrite:false}));
+    const smokeSprites=Array.from({length:14},(_,i)=>{
+      const sm=this.own(new T.SpriteMaterial({map:smokeTex,transparent:true,opacity:.24,depthWrite:false}));
       const sp=new T.Sprite(sm);this.root.add(sp);
-      return {sp,phase:i/12};
+      return {sp,phase:i/14};
     });
     const heroLotuses=[];
-    for(const [lx,lz,ls] of [[-4.8,1.5,1.2],[-2.1,2.4,1.05],[2.4,1.8,1.3],[4.8,-1.2,1.15],[0.6,3.1,.95]]) {
+    for(const [lx,lz,ls] of [[-4.8,1.2,1.25],[-2.3,2.2,1.1],[2.3,2.0,1.25],[4.9,-.8,1.15],[1.1,3.2,.95]]) {
       const hl=this.attachModel(this.root,'white-lotus-flower',{x:lx,y:-.92,z:lz,scale:ls});
       if(hl) heroLotuses.push({hl,lx,lz,phase:lx*.7});
     }
-    this.cone(this.root,pole,5,1.8,-7,.06,.075,5.8,16);
-    this.ball(this.root,gold,5,4.78,-7,.16,.16,.16);
+    // Cột cờ Tổ quốc bay phấp phới trang nghiêm.
+    this.cone(this.root,pole,5.5,2.2,-6.5,.06,.08,6.6,16);
+    this.ball(this.root,gold,5.5,5.58,-6.5,.17,.17,.17);
     const tex=this.texture(384,256,(c,w,h)=>{
       c.fillStyle='#cf1725';c.fillRect(0,0,w,h);c.fillStyle='#ffdc38';c.beginPath();
       for(let i=0;i<10;i++) {
@@ -442,13 +566,13 @@ export class FestivalWorld {
         const x=w/2+Math.cos(a)*r,y=h/2+Math.sin(a)*r;i?c.lineTo(x,y):c.moveTo(x,y);
       }c.closePath();c.fill();
     });
-    const flagGeo=this.own(new T.PlaneGeometry(3.3,2.2,32,16));flagGeo.translate(1.65,0,0);
-    const flag=new T.Mesh(flagGeo,this.mat(0xffffff,{map:tex,side:T.DoubleSide,roughness:.8}));
-    flag.position.set(5,3.45,-7);this.root.add(flag);
+    const flagGeo=this.own(new T.PlaneGeometry(3.4,2.25,32,16));flagGeo.translate(1.7,0,0);
+    const flag=new T.Mesh(flagGeo,this.mat(0xffffff,{map:tex,side:T.DoubleSide,roughness:.76}));
+    flag.position.set(5.5,4.25,-6.5);this.root.add(flag);
     const original=Float32Array.from(flagGeo.attributes.position.array),pads=[],petals=[],centers=[],bloom=[],lotusSeeds=[];
-    for(let i=0;i<24;i++) {
-      const x=(this.rand()-.5)*23,z=5-this.rand()*28;
-      if(Math.abs(x)<2&&z<1) continue;
+    for(let i=0;i<26;i++) {
+      const x=(this.rand()-.5)*24,z=5-this.rand()*28;
+      if(Math.abs(x)<3.6&&z>-9&&z<1) continue;
       const k=.75+this.rand()*.85,y=-.86;
       const slot=lotusSeeds.length;lotusSeeds.push({x,z,k,phase:this.rand()*TAU});
       this.stamp(pads,x,y,z,k*.8,.012,k*.8);
@@ -464,20 +588,29 @@ export class FestivalWorld {
     const padMesh=this.batch(this.root,new T.SphereGeometry(1,12,6),this.mat(0x47784c),pads);
     const petalMesh=this.batch(this.root,new T.SphereGeometry(1,9,7),this.mat(0xffffff),petals);
     const centerMesh=this.batch(this.root,new T.SphereGeometry(1,8,6),this.mat(0xf3bf41),centers);
-    for(let layer=0;layer<2;layer++) {
-      const geo=this.own(new T.PlaneGeometry(100,18,100,12)),p=geo.attributes.position;
+    for(let layer=0;layer<3;layer++) {
+      const geo=this.own(new T.PlaneGeometry(110,20,100,12)),p=geo.attributes.position;
       for(let i=0;i<p.count;i++) {
-        const x=p.getX(i),v=(p.getY(i)+9)/18;
-        const ridge=3.5+Math.sin(x*.19+layer)*1.4+Math.sin(x*.43+1)*.75+Math.sin(x*1.3)*.25;
-        p.setXYZ(i,x,-1+Math.sin(v*Math.PI)*ridge*(layer?1.4:1),-32-layer*11-v*18);
+        const x=p.getX(i),v=(p.getY(i)+10)/20;
+        const ridge=3.8+Math.sin(x*.19+layer)*1.5+Math.sin(x*.43+1)*.8+Math.sin(x*1.3)*.25;
+        p.setXYZ(i,x,-1+Math.sin(v*Math.PI)*ridge*(1+layer*.38),-30-layer*10-v*18);
       }
       geo.computeVertexNormals();
-      const ridge=new T.Mesh(geo,this.mat(layer?0x847489:0x6e6474,{side:T.DoubleSide}));
+      const ridge=new T.Mesh(geo,this.mat([0x665e70,0x7c7086,0x938297][layer],{side:T.DoubleSide}));
       this.root.add(ridge);
     }
+    const valleyMist=driftingMist(this,Array.from({length:12},(_,i)=>[(i%2?1:-1)*(2.4+i*.75),.3+i*.14,-7-i*1.8,5.8,1.5]));
     const petalMatrix=new T.Matrix4(),padMatrix=new T.Matrix4(),centerMatrix=new T.Matrix4();
+    let lastPhotoSrc=portraitUrl;
     this.anim=(t,dt,s,m)=>{
+      const currentSrc=window.partyPhoto||portraitUrl;
+      if(currentSrc!==lastPhotoSrc){lastPhotoSrc=currentSrc;loadPortrait(currentSrc);}
       if(this.reflect)this.reflect.material.uniforms.uTime.value=m?t:0;
+      valleyMist(t,m);
+      flames.forEach(f=>{
+        const sc=.88+(m?Math.sin(t*13+f.phase)*.16+Math.sin(t*21+f.phase)*.08:0);
+        f.fl.scale.set(.92,sc,.92);
+      });
       lotusSeeds.forEach((flower,i)=>{
         const flow=m?((flower.x+t*.42+12)%24)-12-flower.x:0;
         const wave=m?Math.sin(t*1.08+flower.x*.31+flower.z*.17+flower.phase)*.058+
@@ -501,21 +634,21 @@ export class FestivalWorld {
       petalMesh.instanceMatrix.needsUpdate=true;this.bloomDone=t>=7||!m;
       const pos=flagGeo.attributes.position;
       for(let i=0;i<pos.count;i++) {
-        const x=original[i*3],y=original[i*3+1],a=x/3.3;
+        const x=original[i*3],y=original[i*3+1],a=x/3.4;
         pos.setXYZ(i,x,y+Math.sin(t*1.7+x*2)*.075*a*(m?1:0),Math.sin(x*2.5-t*2+y*.4)*.27*a*(m?1:0));
       }
       pos.needsUpdate=true;flagGeo.computeVertexNormals();
       smokeSprites.forEach((s,i)=>{
         const p=((m?t*.28:0)+s.phase)%1;
-        s.sp.position.set(-3.6+Math.sin(p*6+i)*.22,1.02+p*2.6,-3.2+Math.cos(p*5+i)*.15);
-        s.sp.scale.setScalar(.22+p*.75);
+        s.sp.position.set(-2.45+Math.sin(p*6+i)*.20,1.04+p*2.7,-2.5+Math.cos(p*5+i)*.15);
+        s.sp.scale.setScalar(.24+p*.78);
         s.sp.material.opacity=Math.sin(p*Math.PI)*.24;
       });
       heroLotuses.forEach((h)=>{
         h.hl.position.y=-.92+(m?Math.sin(t*1.1+h.phase)*.04:0);
         h.hl.rotation.y=m?Math.sin(t*.3+h.phase)*.15:0;
       });
-      this.camera(0,3.1,m?15-smooth(t/20)*1.2:15,0,1.6,-8,48);
+      this.camera(m?Math.sin(t*.25)*.8:0,2.8,m?12.2-smooth(t/20)*1.4:12.2,0,1.7,-5.8,47);
     };
   }
   gameStage() {
@@ -548,7 +681,39 @@ export class FestivalWorld {
   frontCamera() {this.camera(0,0,18,0,0,0,56);}
   catchGame() {
     const T=this.T,gold=this.gameStage(),red=this.mat(0xc52a32,{roughness:.34});
-    const dark=this.mat(0x272333,{roughness:.34,metalness:.32});
+    const darkWood=this.mat(0x451b1a,{roughness:.52}),stone=this.mat(0x3a2f42,{roughness:.64});
+    const {h:initH,w:initW}=this.screenSize();
+    // Sân đình Đêm Hội Tết 2027 đầy đủ kiến trúc Cổng Đình, cây Mai/Đào, trống hội & dây đèn lồng.
+    const floor=this.mesh(new T.PlaneGeometry(46,24),this.mat(0x281e30,{roughness:.42,metalness:.26}),0,-initH*.49,-5);
+    floor.rotation.x=-Math.PI/2;
+    this.box(this.root,stone,0,-initH*.46,-10.5,24,.45,4.2);
+    for(const side of [-1,1]) {
+      this.cone(this.root,red,side*5.4,-initH*.12,-10.5,.30,.36,initH*.72,18);
+      this.cone(this.root,gold,side*5.4,-initH*.43,-10.5,.45,.50,.28,16);
+      this.attachModel(this.root,'taiko-drum',{x:side*7.3,y:-initH*.43,z:-9.2,scale:1.25,ry:-side*.5});
+      this.attachModel(this.root,'potted-lucky-bamboo',{x:side*8.6,y:-initH*.45,z:-7.8,scale:1.55});
+    }
+    this.box(this.root,darkWood,0,initH*.26,-10.5,12.6,.56,.58);
+    this.cone(this.root,this.mat(0x6e1822,{roughness:.38}),0,initH*.34,-10.5,4.4,7.4,.95,4).rotation.y=Math.PI/4;
+    const gateSign=this.label('HỨNG LỘC ĐẦU XUÂN · ĐINH MÙI 2027','#8d121d','#ffe49e',760,110);
+    this.box(this.root,gold,0,initH*.25,-10.12,6.4,.74,.14);
+    this.mesh(new T.PlaneGeometry(6.15,.60),this.basic(0xffffff,{map:gateSign}),0,initH*.25,-10.03);
+    // Dây đèn vàng lấp lánh trên cổng sân đình.
+    const fairy=[],courtyardLanterns=[];
+    for(let i=-9;i<=9;i++) {
+      const fx=i*.72,fy=initH*.20-Math.cos(i*.22)*.38;
+      this.stamp(fairy,fx,fy,-9.7,.065,.065,.065,0,0,0,i%2?0xffe07d:0xff9c6b);
+      if(i%3===0&&i!==0) {
+        const cl=this.attachModel(this.root,'red-paper-lantern',{x:fx,y:fy-.65,z:-9.4,scale:.58,emissive:0xff5a18,emissiveIntensity:1.1});
+        if(cl) courtyardLanterns.push({cl,phase:i*.6});
+      }
+    }
+    this.batch(this.root,new T.SphereGeometry(1,8,6),this.basic(0xffffff),fairy);
+    const lanternBack=this.attachModel(this.root,'red-paper-lantern',{x:-4.2,y:initH*.18,z:-9.2,scale:.72,emissive:0xff5518,emissiveIntensity:1.2});
+    const lanternBackR=this.attachModel(this.root,'red-paper-lantern',{x:4.2,y:initH*.18,z:-9.2,scale:.72,emissive:0xff5518,emissiveIntensity:1.2});
+    if(lanternBack) courtyardLanterns.push({cl:lanternBack,phase:.4});
+    if(lanternBackR) courtyardLanterns.push({cl:lanternBackR,phase:1.8});
+
     const env=new T.Group();
     this.attachModel(env,'red-envelope',{
       scale:1.18,centerY:true,emissive:0x54080c,emissiveIntensity:.35,
@@ -563,6 +728,17 @@ export class FestivalWorld {
       scale:1.05,centerY:true,metalness:.92,roughness:.18,emissive:0x593405,emissiveIntensity:.35,
       fallback:(ph)=>{this.cone(ph,gold,0,0,0,.38,.38,.08,24).rotation.x=Math.PI/2;}
     });
+    // Hoa Mai Vàng 3D năm cánh phát sáng (vật phẩm thưởng ×2 điểm).
+    const makeBlossom=(target)=>{
+      const petMat=this.mat(0xffda4c,{emissive:0xf59d14,emissiveIntensity:.62,roughness:.24});
+      for(let p=0;p<5;p++) {
+        const a=p*TAU/5;
+        this.ball(target,petMat,Math.sin(a)*.26,Math.cos(a)*.26,0,.22,.27,.07).rotation.z=-a;
+      }
+      this.ball(target,this.basic(0xfff1a6),0,0,.05,.14,.14,.09);
+      this.ring(target,this.basic(0xffe16e),0,0,0,.58,.024,false);
+    };
+    const blossomTpl=new T.Group();makeBlossom(blossomTpl);
     const bad=new T.Group();
     this.attachModel(bad,'vintage-alarm-clock',{
       scale:1.16,centerY:true,emissive:0x420b12,emissiveIntensity:.32,
@@ -572,7 +748,8 @@ export class FestivalWorld {
       }
     });
     this.ring(bad,this.basic(0xff524a),0,0,0,.62,.022,false);
-    this.templates={envelope:env,coin:coinTpl,clock:bad};
+    this.templates={envelope:env,coin:coinTpl,blossom:blossomTpl,clock:bad};
+
     const basket=this.group(),reed=this.mat(0xb77935,{roughness:.72});
     this.attachModel(basket,'wicker-basket',{
       y:-.34,scale:2.15,
@@ -584,16 +761,26 @@ export class FestivalWorld {
         const rim=this.ring(ph,gold,0,.22,0,1.02,.055,true);rim.scale.z=.64;
       }
     });
-    const pileCoins=[];
+    const pileCoins=[],pileEnvs=[];
     for(let i=0;i<6;i++) {
       const c=this.attachModel(basket,'gold-coin',{
         x:(i-2.5)*.22,y:-.06+(i%2)*.06,z:(i%3-1)*.14,rx:Math.PI/2+.25,scale:.28
       });
       if(c){c.visible=false;pileCoins.push(c);}
     }
+    for(let i=0;i<4;i++) {
+      const e=this.attachModel(basket,'red-envelope',{
+        x:(i-1.5)*.26,y:-.03+(i%2)*.07,z:.12-(i%2)*.14,rz:(i-1.5)*.28,scale:.26
+      });
+      if(e){e.visible=false;pileEnvs.push(e);}
+    }
+    const feverHalo=this.ring(basket,this.basic(0xffdf6c,{transparent:true,opacity:0}),0,.12,0,1.25,.05,true);
+    const catchWaveMat=this.basic(0xffe184,{transparent:true,opacity:0});
+    const catchWave=this.ring(this.root,catchWaveMat,0,0,.3,1,.045,true);
     basket.rotation.x=.24;this.basket=basket;
     this.anim=(t,dt,s,m)=>{
       this.frontCamera();const {h,w}=this.screenSize();
+      courtyardLanterns.forEach(l=>{l.cl.rotation.z=m?Math.sin(t*1.6+l.phase)*.07:0;});
       const p=this.screen(s.basket,.86),burstAge=s.burst?t-s.burst.at:Infinity;
       const kick=m&&burstAge>=0&&burstAge<.42?1-burstAge/.42:0,miss=s.burst?.kind==='miss';
       const velTilt=m?Math.max(-.28,Math.min(.28,-(s.basketVel||0)*.22)):0;
@@ -601,33 +788,49 @@ export class FestivalWorld {
       basket.rotation.z=velTilt+(m?Math.sin(t*2.8)*.025:0)+(miss?-1:1)*.14*kick;
       basket.rotation.y=m?Math.sin(t*2.1)*.04:0;
       basket.scale.set(2*s.basketHalf*w/2.05,h*.075*(1+(miss?-1:1)*kick*.12),h*.075);
+      feverHalo.material.opacity=(t<(s.feverUntil||0))?.68+.25*Math.sin(t*10):0;
+      feverHalo.rotation.z=m?t*2.2:0;
+      if(m&&burstAge>=0&&burstAge<.48&&!miss){
+        const k=burstAge/.48;
+        catchWave.position.set(p.x,p.y+.2,.5);
+        catchWave.scale.setScalar(.8+k*2.4);
+        catchWaveMat.opacity=(1-k)*.85;
+      } else catchWaveMat.opacity=0;
       const shownCoins=Math.min(pileCoins.length,Math.floor((s.catchScore||0)/25));
       pileCoins.forEach((c,idx)=>{c.visible=idx<shownCoins;});
+      const shownEnvs=Math.min(pileEnvs.length,Math.floor((s.catchScore||0)/15));
+      pileEnvs.forEach((e,idx)=>{e.visible=idx<shownEnvs;});
       const live=new Set(s.items.map(v=>v.id));
       for(const [id,obj] of this.dynamic) if(!live.has(id)){this.root.remove(obj);this.dynamic.delete(id);}
       for(const v of s.items) {
         let obj=this.dynamic.get(v.id);
         if(!obj) {
           const kind=v.kind||(v.hazard?'clock':'envelope');
-          const baseName=kind==='coin'?'gold-coin':kind==='clock'?'vintage-alarm-clock':'red-envelope';
           obj=this.group();
-          this.attachModel(obj,baseName,{
-            scale:kind==='clock'?1.15:kind==='coin'?1.05:1.18,centerY:true,
-            emissive:kind==='clock'?0x480810:kind==='coin'?0x643d05:0x55080c,
-            emissiveIntensity:.35,
-            fallback:(ph)=>{this.templates[kind]&&ph.add(this.templates[kind].clone());}
-          });
-          if(kind==='clock')this.ring(obj,this.basic(0xff5a4e),0,0,0,.64,.022,false);
+          if(kind==='blossom') {
+            makeBlossom(obj);
+          } else {
+            const baseName=kind==='coin'?'gold-coin':kind==='clock'?'vintage-alarm-clock':'red-envelope';
+            this.attachModel(obj,baseName,{
+              scale:kind==='clock'?1.15:kind==='coin'?1.05:1.18,centerY:true,
+              emissive:kind==='clock'?0x480810:kind==='coin'?0x643d05:0x55080c,
+              emissiveIntensity:.35,
+              fallback:(ph)=>{this.templates[kind]&&ph.add(this.templates[kind].clone());}
+            });
+            if(kind==='clock')this.ring(obj,this.basic(0xff5a4e),0,0,0,.64,.022,false);
+            if(kind==='envelope')this.ring(obj,this.basic(0xffcf6a,{transparent:true,opacity:.35}),0,0,-.1,.58,.014,false);
+          }
           this.root.add(obj);this.dynamic.set(v.id,obj);
         }
-        obj.position.copy(this.screen(v.x,v.y));
-        obj.scale.setScalar(Math.min(h*.072,w*.102));
+        const sway=m?Math.sin(t*2.4+(v.sway||0))*.012:0;
+        obj.position.copy(this.screen(v.x+sway,v.y));
+        obj.scale.setScalar(Math.min(h*.082,w*.114));
         if(v.hazard) {
           obj.rotation.z=m?Math.sin(t*18+v.id)*.18:0;
           obj.rotation.y=m?Math.sin(t*2.4+v.id)*.32:0;
         } else {
           obj.rotation.z=m?Math.sin(t*2.2+v.id)*.18:0;
-          obj.rotation.y=m?t*(v.kind==='coin'?2.8:1.1)+v.id:0;
+          obj.rotation.y=m?t*(v.kind==='coin'?2.8:v.kind==='blossom'?2.2:1.1)+v.id:0;
         }
       }
     };
@@ -974,7 +1177,7 @@ export class FestivalWorld {
     if(this.space.quality===0)this.space.renderer.shadowMap.enabled=false;
   }
   dispose() {
-    this.clear();this.env.dispose();
+    this.clear();if(this.ownsEnv)this.env?.dispose?.();
     const {scene,camera,renderer,stars}=this.space;
     scene.background=this.old.bg;scene.fog=this.old.fog;scene.environment=this.old.env;
     camera.fov=this.old.fov;camera.updateProjectionMatrix();renderer.shadowMap.enabled=this.old.shadow;

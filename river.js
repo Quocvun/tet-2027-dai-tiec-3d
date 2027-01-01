@@ -2,15 +2,23 @@ const clamp=x=>Math.max(0,Math.min(1,x));
 const smooth=x=>{x=clamp(x);return x*x*(3-2*x);};
 const TAU=Math.PI*2;
 export const RIVER_DURATION=32;
+export function riverWave(x,z,t) {
+  return (
+    Math.sin(x*.22+z*.35+t*1.65)*.085+
+    Math.cos(x*.41-z*.28+t*1.25)*.055+
+    Math.sin(z*.62-t*2.1)*.045
+  );
+}
 function eventsFor(rand) {
-  const palette=[0xffb43c,0xff4268,0x53bcff,0xffdb78,0xc77bff,0x4af0b6];
-  const times=[.2,1.05,1.9,2.8,3.55,4.35,5.2,6.05,6.85,7.65,8.45,9.2,9.95,
-    10.7,11.4,12.1,12.8,13.5,14.2,14.9,15.6,16.3,17,17.7,18.4,19.1,19.8,
-    20.45,21.1,21.75,22.4,23.05,23.7,24.35,25,25.65,26.3,26.95,27.6,28.25,28.9,29.55];
+  const palette=[0xffb43c,0xff3b6b,0x49c6ff,0xffe074,0xd07aff,0x42f5b3,0xff6b3d];
+  const times=[.15,.95,1.7,2.45,3.2,3.95,4.65,5.4,6.1,6.85,7.55,8.25,8.95,
+    9.65,10.3,10.95,11.6,12.25,12.9,13.55,14.2,14.85,15.5,16.15,16.8,17.45,18.1,18.75,
+    19.35,19.95,20.55,21.15,21.7,22.25,22.8,23.35,23.9,24.45,25.0,25.5,26.0,26.5,27.0,27.5,28.0,28.5,29.0,29.5];
   return times.map((start,i)=>{
-    const side=i%2?1:-1,x=i%7===0?(rand()-.5)*18:side*(9+rand()*12);
-    return {start,rise:.82+rand()*.4,x,y:12.5+rand()*5,z:-26-rand()*9,
-      kind:i%5,tint:palette[i%palette.length]};
+    const side=i%2?1:-1,x=i%5===0?(rand()-.5)*14:side*(7+rand()*15);
+    return {start,rise:.78+rand()*.36,x,y:13.5+rand()*6.5,z:-25-rand()*11,
+      kind:i%6,tint:palette[i%palette.length],coreTint:palette[(i+3)%palette.length],
+      tilt:(rand()-.5)*1.1,scale:1.15+rand()*.45};
   });
 }
 
@@ -75,34 +83,44 @@ export const waterShader={
   name:'RiverReflection',
   uniforms:{tDiffuse:{value:null},color:{value:null},textureMatrix:{value:null},uTime:{value:0}},
   vertexShader:[
-    'uniform mat4 textureMatrix;',
-    'varying vec4 vReflect; varying vec3 vWorld;',
+    'uniform mat4 textureMatrix; uniform float uTime;',
+    'varying vec4 vReflect; varying vec3 vWorld; varying float vCrest;',
     'void main(){',
-    'vReflect=textureMatrix*vec4(position,1.0);',
-    'vWorld=(modelMatrix*vec4(position,1.0)).xyz;',
-    'gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);',
+    'vec3 p=position;',
+    'vec4 wp=modelMatrix*vec4(p,1.0);',
+    'float w1=sin(wp.x*.22+wp.z*.35+uTime*1.65)*.085;',
+    'float w2=cos(wp.x*.41-wp.z*.28+uTime*1.25)*.055;',
+    'float w3=sin(wp.z*.62-uTime*2.1)*.045;',
+    'float h=w1+w2+w3;',
+    'p.z+=h;',
+    'vCrest=h;',
+    'vReflect=textureMatrix*vec4(p,1.0);',
+    'vWorld=(modelMatrix*vec4(p,1.0)).xyz;',
+    'gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);',
     '}'
   ].join('\n'),
   fragmentShader:[
     'uniform sampler2D tDiffuse; uniform vec3 color; uniform float uTime;',
-    'varying vec4 vReflect; varying vec3 vWorld;',
+    'varying vec4 vReflect; varying vec3 vWorld; varying float vCrest;',
     'void main(){',
     'vec2 p=vWorld.xz; float t=uTime;',
-    'float a=sin(p.x*1.8+p.y*3.7+t*1.2);',
-    'float b=sin(p.x*4.3-p.y*2.1-t*.9);',
-    'float c=sin(p.x*.62+p.y*1.3+t*.65);',
-    'float d=sin(p.x*8.1+p.y*5.2+t*1.8);',
+    'vec2 flow=p+vec2(t*.38,t*.55);',
+    'float a=sin(flow.x*1.8+flow.y*3.7+t*1.4);',
+    'float b=sin(flow.x*4.3-flow.y*2.1-t*1.1);',
+    'float c=sin(p.x*.62+p.y*1.3+t*.85);',
+    'float d=sin(flow.x*8.1+flow.y*5.2+t*2.1);',
     'float dist=length(cameraPosition-vWorld);',
     'vec2 uv=vReflect.xy/vReflect.w;',
-    'float fade=clamp(18.0/dist,.17,1.0);',
-    'uv+=vec2(a*.0018+b*.0011,c*.0035+a*.002+b*.0015+d*.0007)*fade;',
+    'float fade=clamp(22.0/dist,.18,1.0);',
+    'uv+=vec2(a*.0028+b*.0017,c*.0048+a*.0028+b*.0018+d*.0011)*fade;',
     'float valid=smoothstep(0.0,.035,uv.x)*smoothstep(0.0,.035,1.0-uv.x)*smoothstep(0.0,.035,uv.y)*smoothstep(0.0,.035,1.0-uv.y);',
     'vec3 reflection=texture2D(tDiffuse,clamp(uv,.001,.999)).rgb;',
     'vec3 viewDir=normalize(cameraPosition-vWorld);',
-    'float fres=pow(1.0-clamp(viewDir.y,0.0,1.0),2.0);',
-    'vec3 deep=vec3(.006,.024,.036)*(1.0+.12*c);',
-    'float glint=pow(max(0.0,a*.35+b*.25+c*.4),12.0)*.015;',
-    'gl_FragColor=vec4(mix(deep,reflection,(.37+.55*fres)*valid)+vec3(.65,.38,.16)*glint,1.0);',
+    'float fres=pow(1.0-clamp(viewDir.y,0.0,1.0),1.85);',
+    'vec3 deep=vec3(.008,.032,.052)*(1.0+.18*c+vCrest*1.4);',
+    'float glint=pow(max(0.0,a*.35+b*.25+c*.4),10.0)*.024;',
+    'float foam=smoothstep(.11,.18,vCrest)*.045;',
+    'gl_FragColor=vec4(mix(deep,reflection,(.40+.55*fres)*valid)+vec3(.78,.48,.20)*glint+vec3(.6,.75,.85)*foam,1.0);',
     '#include <tonemapping_fragment>',
     '#include <colorspace_fragment>',
     '}'
@@ -130,35 +148,40 @@ export class River3D {
     this.environment();
     this.lights();this.city();this.bridge();this.spectators();this.water();this.makeBoats();
     this.fireMaterial=this.own(new T.ShaderMaterial({
-      uniforms:{uAge:{value:0},uLife:{value:3},uRatio:{value:1},uTint:{value:new T.Color()},uKind:{value:0}},
+      uniforms:{uAge:{value:0},uLife:{value:3.2},uRatio:{value:1},uTint:{value:new T.Color()},uCoreTint:{value:new T.Color()},uKind:{value:0}},
       transparent:true,depthWrite:false,blending:T.AdditiveBlending,
       vertexShader:[
-        'attribute float aSeed; attribute float aLag;',
+        'attribute float aSeed; attribute float aLag; attribute float aLayer;',
         'uniform float uAge,uLife,uRatio,uKind;',
-        'varying float vAlpha; varying float vHeat;',
+        'varying float vAlpha; varying float vHeat; varying float vLayer;',
         'void main(){',
         'float t=max(0.0,uAge-aLag);',
-        'float life=uLife*(.78+.28*aSeed);',
+        'float life=uLife*(.75+.32*aSeed);',
         'float p=clamp(t/life,0.0,1.0);',
-        'float drag=.42; float travel=(1.0-exp(-drag*t))/drag;',
+        'float drag=uKind==3.0?0.32:0.46;',
+        'float travel=(1.0-exp(-drag*t))/drag;',
         'vec3 q=position*travel;',
-        'q.y-=4.9*t*t*(.65+.35*step(1.5,uKind));',
-        'q.x+=.22*t*t;',
+        'float grav=uKind==3.0?5.8:4.2;',
+        'q.y-=grav*t*t*(.55+.35*step(1.5,uKind));',
+        'q.x+=.18*t*t;',
         'vec4 mv=modelViewMatrix*vec4(q,1.0);',
         'gl_Position=projectionMatrix*mv;',
-    'gl_PointSize=clamp((3.4+4.2*aSeed)*uRatio*72.0/max(12.0,-mv.z),2.4,20.0);',
-        'float flicker=.72+.28*sin(t*23.0+aSeed*91.0);',
-        'vAlpha=step(aLag,uAge)*(1.0-smoothstep(.38,1.0,p))*flicker;',
+        'float sz=(4.2+5.4*aSeed)*(1.0-p*.42)*(1.0-aLag*1.6);',
+        'gl_PointSize=clamp(sz*uRatio*82.0/max(10.0,-mv.z),2.6,24.0);',
+        'float flicker=0.68+0.32*sin(t*26.0+aSeed*91.0);',
+        'vAlpha=step(aLag,uAge)*(1.0-smoothstep(.42,1.0,p))*flicker*(1.0-aLag*1.5);',
         'vHeat=1.0-p;',
+        'vLayer=aLayer;',
         '}'
       ].join('\n'),
       fragmentShader:[
-        'uniform vec3 uTint; varying float vAlpha; varying float vHeat;',
+        'uniform vec3 uTint,uCoreTint; varying float vAlpha,vHeat,vLayer;',
         'void main(){',
         'float r=length(gl_PointCoord-.5);',
-        'float a=exp(-r*r*24.0)*(1.0-smoothstep(.38,.5,r))*vAlpha;',
-        'vec3 col=mix(uTint,vec3(1.0,.86,.57),vHeat*.08);',
-        'gl_FragColor=vec4(col*1.35,a);',
+        'float a=exp(-r*r*20.0)*(1.0-smoothstep(.38,.5,r))*vAlpha;',
+        'vec3 base=mix(uTint,uCoreTint,vLayer);',
+        'vec3 col=mix(base,vec3(1.0,.94,.72),pow(vHeat,2.4)*.48);',
+        'gl_FragColor=vec4(col*1.75,a);',
         '#include <tonemapping_fragment>',
         '#include <colorspace_fragment>',
         '}'
@@ -174,6 +197,10 @@ export class River3D {
     this.own(g);const o=new this.T.Mesh(g,m);o.position.set(x,y,z);parent.add(o);return o;
   }
   environment() {
+    if(this.space.sharedEnv) {
+      this.space.scene.environment=this.space.sharedEnv;
+      return;
+    }
     const T=this.T,pm=new T.PMREMGenerator(this.space.renderer);
     try {
       const hdr=window.PARTY_ASSETS?.hdr;
@@ -202,8 +229,8 @@ export class River3D {
     moon.shadow.camera.updateProjectionMatrix();moon.shadow.bias=-.0004;
     moon.target.position.set(0,0,-38);this.root.add(moon,moon.target);this.moon=moon;
     this.burstLights=[];
-    for(let i=0;i<2;i++) {
-      const l=new T.PointLight(0xffb23c,0,26);this.root.add(l);this.burstLights.push(l);
+    for(let i=0;i<3;i++) {
+      const l=new T.PointLight(0xffb23c,0,55);this.root.add(l);this.burstLights.push(l);
     }
   }
   city() {
@@ -380,71 +407,129 @@ export class River3D {
     }
   }
   spectators() {
-    const T=this.T,count=this.space.quality===0?16:this.space.quality===1?24:32;
+    const T=this.T,count=this.space.quality===0?16:this.space.quality===1?26:36;
     const deck=this.own(new T.MeshPhysicalMaterial({color:0x3c4148,metalness:.2,roughness:.54,clearcoat:.22}));
-    const edge=this.own(new T.MeshStandardMaterial({color:0x947248,metalness:.62,roughness:.33,emissive:0x38200d,emissiveIntensity:.42}));
+    const edge=this.own(new T.MeshStandardMaterial({color:0xb88f58,metalness:.66,roughness:.28,emissive:0x38200d,emissiveIntensity:.45}));
     for(const side of [-1,1]) {
-      this.mesh(new T.BoxGeometry(8,.24,24),deck,side*12,-.05,-26);
-      this.mesh(new T.BoxGeometry(.08,.08,24),edge,side*8.05,.115,-26);
-      this.mesh(new T.BoxGeometry(.08,.08,24),edge,side*15.95,.115,-26);
+      this.mesh(new T.BoxGeometry(8.5,.28,28),deck,side*11.5,-.05,-22);
+      this.mesh(new T.BoxGeometry(.09,.09,28),edge,side*7.3,.14,-22);
+      this.mesh(new T.BoxGeometry(.09,.09,28),edge,side*15.7,.14,-22);
     }
-    const body=this.own(new T.MeshStandardMaterial({color:0xffffff,roughness:.8,emissive:0x342519,emissiveIntensity:.32}));
-    const skin=this.own(new T.MeshStandardMaterial({color:0xffffff,roughness:.74,emissive:0x38251b,emissiveIntensity:.2}));
-    const hair=this.own(new T.MeshStandardMaterial({color:0xffffff,roughness:.86,emissive:0x241a16,emissiveIntensity:.16}));
-    const legs=this.own(new T.MeshStandardMaterial({color:0xffffff,roughness:.82,emissive:0x272019,emissiveIntensity:.2}));
+    const body=this.own(new T.MeshStandardMaterial({color:0xffffff,roughness:.76,emissive:0x342519,emissiveIntensity:.34}));
+    const skin=this.own(new T.MeshStandardMaterial({color:0xffffff,roughness:.7,emissive:0x38251b,emissiveIntensity:.24}));
+    const hair=this.own(new T.MeshStandardMaterial({color:0xffffff,roughness:.84,emissive:0x241a16,emissiveIntensity:.18}));
+    const legs=this.own(new T.MeshStandardMaterial({color:0xffffff,roughness:.8,emissive:0x272019,emissiveIntensity:.22}));
+    const darkMat=this.own(new T.MeshStandardMaterial({color:0x1b1518,roughness:.45}));
+    const whiteMat=this.own(new T.MeshBasicMaterial({color:0xfff9ee}));
+    const lipMat=this.own(new T.MeshStandardMaterial({color:0xc95a5e,roughness:.55}));
     const bodyGeo=this.own(new T.CapsuleGeometry(.17,.48,4,8));
-    const headGeo=this.own(new T.SphereGeometry(1,12,8));
-    const armGeo=this.own(new T.CapsuleGeometry(.055,.32,3,7));
-    const legGeo=this.own(new T.CapsuleGeometry(.07,.34,3,7));
-    const palettes=[0xa83d3d,0x355477,0xc48b39,0x4b7564,0x784b70,0x34747d,0xd4b77c,0x4d536a];
-    const skinTones=[0xf0c7a1,0xdca27f,0xe5b38c,0x9e694f];
-    const hairTones=[0x2d2524,0x48362b,0x252a31,0x554137];
-    const legTones=[0x343747,0x51443c,0x34544b,0x4b4d5a];
+    const headGeo=this.own(new T.SphereGeometry(1,14,10));
+    const armGeo=this.own(new T.CapsuleGeometry(.052,.32,3,7));
+    const legGeo=this.own(new T.CapsuleGeometry(.068,.34,3,7));
+    const palettes=[0xb82936,0x2e5c8a,0xd49635,0x3c7d68,0x824478,0x2d7b85,0xe0ba74,0x495370];
+    const skinTones=[0xf4cb9f,0xe0a57f,0xe9b68c,0xb87e5d];
+    const hairTones=[0x1f1918,0x3b2a20,0x1d2229,0x4b382e];
+    const legTones=[0x2c3040,0x473a32,0x2c4b43,0x3c3e4d];
     const make=(geo,mat)=>{const m=new T.InstancedMesh(geo,mat,count);m.frustumCulled=false;this.root.add(m);return m;};
-    this.crowdMeshes={body:make(bodyGeo,body),head:make(headGeo,skin),hair:make(headGeo,hair),
-      leftArm:make(armGeo,body),rightArm:make(armGeo,body),leftLeg:make(legGeo,legs),rightLeg:make(legGeo,legs)};
-    const lane=[-14,-12,-10,-8.5,8.5,10,12,14];
+    this.crowdMeshes={
+      body:make(bodyGeo,body),
+      head:make(headGeo,skin),
+      hair:make(headGeo,hair),
+      earL:make(headGeo,skin),
+      earR:make(headGeo,skin),
+      nose:make(headGeo,skin),
+      scleraL:make(headGeo,whiteMat),
+      scleraR:make(headGeo,whiteMat),
+      pupilL:make(headGeo,darkMat),
+      pupilR:make(headGeo,darkMat),
+      browL:make(headGeo,darkMat),
+      browR:make(headGeo,darkMat),
+      mouth:make(headGeo,lipMat),
+      handL:make(headGeo,skin),
+      handR:make(headGeo,skin),
+      leftArm:make(armGeo,body),
+      rightArm:make(armGeo,body),
+      leftLeg:make(legGeo,legs),
+      rightLeg:make(legGeo,legs)
+    };
+    const lane=[-13,-11.2,-9.5,-8.1,8.1,9.5,11.2,13];
     for(let i=0;i<count;i++) {
-      const laneIndex=i%lane.length,group=Math.floor(i/lane.length),spread=(group-(Math.ceil(count/lane.length)-1)/2)*.32;
+      const laneIndex=i%lane.length,group=Math.floor(i/lane.length),spread=(group-(Math.ceil(count/lane.length)-1)/2)*.36;
       const x=lane[laneIndex]+spread;
-      const p={x,startZ:-36+(laneIndex%2)*.3,endZ:-16.4+(laneIndex%3)*.35,
-        start:.2+(i%12)*.19,phase:i*2.39996};
+      const side=x<0?-1:1;
+      const p={x,side,startZ:-33+(laneIndex%2)*.4,endZ:-12.2-(laneIndex%4)*1.15,
+        start:.15+(i%10)*.18,phase:i*2.39996,yaw:-side*.52+(i%3-1)*.18};
       this.crowdPeople.push(p);
       this.crowdMeshes.body.setColorAt(i,new T.Color(palettes[i%palettes.length]));
       this.crowdMeshes.leftArm.setColorAt(i,new T.Color(palettes[i%palettes.length]));
       this.crowdMeshes.rightArm.setColorAt(i,new T.Color(palettes[i%palettes.length]));
-      this.crowdMeshes.head.setColorAt(i,new T.Color(skinTones[i%skinTones.length]));
+      const st=new T.Color(skinTones[i%skinTones.length]);
+      this.crowdMeshes.head.setColorAt(i,st);
+      this.crowdMeshes.earL.setColorAt(i,st);
+      this.crowdMeshes.earR.setColorAt(i,st);
+      this.crowdMeshes.nose.setColorAt(i,st);
+      this.crowdMeshes.handL.setColorAt(i,st);
+      this.crowdMeshes.handR.setColorAt(i,st);
       this.crowdMeshes.hair.setColorAt(i,new T.Color(hairTones[i%hairTones.length]));
       this.crowdMeshes.leftLeg.setColorAt(i,new T.Color(legTones[i%legTones.length]));
       this.crowdMeshes.rightLeg.setColorAt(i,new T.Color(legTones[(i+1)%legTones.length]));
     }
     for(const mesh of Object.values(this.crowdMeshes))if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
     this.crowdCount=count;
-    const d=new T.Object3D();
+    const d=new T.Object3D(),headObj=new T.Object3D(),partObj=new T.Object3D(),mTmp=new T.Matrix4();
     const put=(mesh,i,x,y,z,sx,sy,sz,rz=0,rx=0,ry=0)=>{
       d.position.set(x,y,z);d.rotation.set(rx,ry,rz);d.scale.set(sx,sy,sz);d.updateMatrix();mesh.setMatrixAt(i,d.matrix);
     };
+    const putOnHead=(mesh,i,lx,ly,lz,sx,sy,sz,rx=0,ry=0,rz=0)=>{
+      partObj.position.set(lx,ly,lz);partObj.rotation.set(rx,ry,rz);partObj.scale.set(sx,sy,sz);partObj.updateMatrix();
+      mTmp.multiplyMatrices(headObj.matrix,partObj.matrix);
+      mesh.setMatrixAt(i,mTmp);
+    };
     this.animateCrowd=(t,motion)=>{
       for(let i=0;i<count;i++) {
-        const p=this.crowdPeople[i],walk=smooth((t-p.start)/2.8),cheer=smooth((t-p.start-2.05)/.75);
+        const p=this.crowdPeople[i],walk=smooth((t-p.start)/2.5),cheer=smooth((t-p.start-1.9)/.75);
         const z=p.startZ+(p.endZ-p.startZ)*walk,step=motion?Math.sin(t*7.4+p.phase)*.34*(1-cheer):0;
-        const armWave=motion?Math.sin(t*3.7+p.phase)*.34:0;
+        const armWave=motion?Math.sin(t*3.9+p.phase)*.38:0;
         const bob=motion?Math.abs(Math.sin(t*7.4+p.phase))*.045*(1-cheer)+
           cheer*(.035+Math.abs(Math.sin(t*4.2+p.phase))*.055):0;
-        const base=.23+bob,lean=motion?Math.sin(t*2.1+p.phase)*(.025+cheer*.055):0;
-        put(this.crowdMeshes.body,i,p.x,base+.83,z,1.08,1.28,.95,lean,0,motion?Math.sin(t*.8+p.phase)*.07:0);
-        put(this.crowdMeshes.head,i,p.x,base+1.49,z+.015,.20,.22,.19,
-          motion?Math.sin(t*2.6+p.phase)*.055:0,-.13*cheer+(motion?Math.sin(t*3.1+p.phase)*.045:0),
-          motion?Math.sin(t*.9+p.phase)*.2:0);
-        put(this.crowdMeshes.hair,i,p.x,base+1.59,z-.005,.18,.11,.18);
-        const left=-cheer*(.98-armWave*.38)-(1-cheer)*(.14+step*.35);
-        const right=cheer*(1.10+armWave*.5)+(1-cheer)*(.12+step*.35);
-        put(this.crowdMeshes.leftArm,i,p.x-.22+Math.sin(left)*.16,base+1.12-Math.cos(left)*.16,z,
-          1,1,1,left);
-        put(this.crowdMeshes.rightArm,i,p.x+.22+Math.sin(right)*.16,base+1.12-Math.cos(right)*.16,z,
-          1,1,1,right);
-        put(this.crowdMeshes.leftLeg,i,p.x-.105,base+.34,z,1,1,1,step);
-        put(this.crowdMeshes.rightLeg,i,p.x+.105,base+.34,z,1,1,1,-step);
+        const base=.25+bob,lean=motion?Math.sin(t*2.1+p.phase)*(.025+cheer*.055):0;
+        const bodyYaw=p.yaw+(motion?Math.sin(t*.8+p.phase)*.09:0);
+        put(this.crowdMeshes.body,i,p.x,base+.83,z,1.08,1.28,.95,lean,0,bodyYaw);
+
+        // Articulated human head looking up toward the sky fireworks
+        const lookUp=-.32*cheer+(motion?Math.sin(t*2.4+p.phase)*.05:0);
+        const headYaw=bodyYaw+(motion?Math.sin(t*.9+p.phase)*.18:0);
+        headObj.position.set(p.x,base+1.51,z);
+        headObj.rotation.set(lookUp,headYaw,motion?Math.sin(t*2.6+p.phase)*.055:0);
+        headObj.scale.set(1,1,1);
+        headObj.updateMatrix();
+        putOnHead(this.crowdMeshes.head,i,0,0,0,.20,.23,.19);
+        putOnHead(this.crowdMeshes.hair,i,0,.095,-.02,.205,.15,.195);
+        putOnHead(this.crowdMeshes.earL,i,-.20,-.01,0,.04,.068,.035);
+        putOnHead(this.crowdMeshes.earR,i,.20,-.01,0,.04,.068,.035);
+        putOnHead(this.crowdMeshes.nose,i,0,-.015,.195,.028,.038,.032);
+        putOnHead(this.crowdMeshes.scleraL,i,-.072,.042,.168,.034,.028,.018);
+        putOnHead(this.crowdMeshes.scleraR,i,.072,.042,.168,.034,.028,.018);
+        const blink=motion&&(t+p.phase)%3.8>.14?1:.15;
+        putOnHead(this.crowdMeshes.pupilL,i,-.072,.042,.184,.018,.019*blink,.012);
+        putOnHead(this.crowdMeshes.pupilR,i,.072,.042,.184,.018,.019*blink,.012);
+        putOnHead(this.crowdMeshes.browL,i,-.072,.082,.178,.042,.01,.012,0,0,.08);
+        putOnHead(this.crowdMeshes.browR,i,.072,.082,.178,.042,.01,.012,0,0,-.08);
+        const smile=.022+(cheer*.014*(motion?(.7+.3*Math.sin(t*5+p.phase)):1));
+        putOnHead(this.crowdMeshes.mouth,i,0,-.085,.176,.056,smile,.015);
+
+        const cY=Math.cos(bodyYaw),sY=Math.sin(bodyYaw);
+        const left=-cheer*(1.12-armWave*.42)-(1-cheer)*(.14+step*.35);
+        const right=cheer*(1.18+armWave*.48)+(1-cheer)*(.12+step*.35);
+        const lax=p.x-.22*cY+Math.sin(left)*.16*cY,laz=z+.22*sY-Math.sin(left)*.16*sY;
+        const rax=p.x+.22*cY+Math.sin(right)*.16*cY,raz=z-.22*sY-Math.sin(right)*.16*sY;
+        const lay=base+1.12-Math.cos(left)*.16,ray=base+1.12-Math.cos(right)*.16;
+        put(this.crowdMeshes.leftArm,i,lax,lay,laz,1,1,1,left,0,bodyYaw);
+        put(this.crowdMeshes.rightArm,i,rax,ray,raz,1,1,1,right,0,bodyYaw);
+        put(this.crowdMeshes.handL,i,lax+Math.sin(left)*.18*cY,lay-Math.cos(left)*.18,laz-Math.sin(left)*.18*sY,.06,.06,.06);
+        put(this.crowdMeshes.handR,i,rax+Math.sin(right)*.18*cY,ray-Math.cos(right)*.18,raz-Math.sin(right)*.18*sY,.06,.06,.06);
+        put(this.crowdMeshes.leftLeg,i,p.x-.105*cY,base+.34,z+.105*sY,1,1,1,0,step,bodyYaw);
+        put(this.crowdMeshes.rightLeg,i,p.x+.105*cY,base+.34,z-.105*sY,1,1,1,0,-step,bodyYaw);
       }
       for(const mesh of Object.values(this.crowdMeshes))mesh.instanceMatrix.needsUpdate=true;
     };
@@ -452,7 +537,7 @@ export class River3D {
   water() {
     const T=this.T;
     const size=[256,384,640][this.space.quality];
-    this.waterMesh=new this.assets.Reflector(this.own(new T.PlaneGeometry(280,220)),{
+    this.waterMesh=new this.assets.Reflector(this.own(new T.PlaneGeometry(280,220,96,72)),{
       textureWidth:size,textureHeight:size,multisample:0,clipBias:.002,shader:waterShader
     });
     this.waterMesh.rotation.x=-Math.PI/2;this.waterMesh.position.set(0,-1,12);
@@ -597,50 +682,73 @@ export class River3D {
     this.audio.launch?.(x/25);
   }
   explode(e,x) {
-    const T=this.T,n=[520,850,1250][this.space.quality],lags=4,count=n*lags;
-    const vel=new Float32Array(count*3),seed=new Float32Array(count),lag=new Float32Array(count);
+    const T=this.T,n=[720,1200,1800][this.space.quality],lags=5,count=n*lags;
+    const vel=new Float32Array(count*3),seed=new Float32Array(count),lag=new Float32Array(count),layer=new Float32Array(count);
+    const qEuler=new T.Euler(e.tilt||0,(this.rand()-.5)*.8,0);
+    const vTmp=new T.Vector3();
     for(let i=0;i<n;i++) {
       const a=i*2.39996323,y=1-2*(i+.5)/n,r=Math.sqrt(1-y*y);
-      let vx=Math.cos(a)*r,vy=y,vz=Math.sin(a)*r;
-      if(e.kind===1) {const q=i*TAU/n;vx=Math.cos(q);vy=Math.sin(q);vz=(this.rand()-.5)*.16;}
-      if(e.kind===2) {
+      let vx=Math.cos(a)*r,vy=y,vz=Math.sin(a)*r,isInner=0;
+      if(e.kind===0&&i>n*.72) {
+        // Inner contrasting pistil core inside giant chrysanthemum
+        isInner=1;vx*=.48;vy*=.48;vz*=.48;
+      } else if(e.kind===1) {
+        // Dual concentric 3D rings tilted in 3D space
+        const ringTwo=i>n*.62,q=i*TAU/(ringTwo?n*.38:n*.62),rad=ringTwo?.54:1.0;
+        isInner=ringTwo?1:0;
+        vTmp.set(Math.cos(q)*rad,(this.rand()-.5)*.08,Math.sin(q)*rad).applyEuler(qEuler);
+        vx=vTmp.x;vy=vTmp.y;vz=vTmp.z;
+      } else if(e.kind===2) {
         const q=i*TAU/n;
         vx=Math.pow(Math.sin(q),3);
         vy=(13*Math.cos(q)-5*Math.cos(2*q)-2*Math.cos(3*q)-Math.cos(4*q))/16;
-        vz=(this.rand()-.5)*.15;
-      }
-      if(e.kind===4) {
+        vz=(this.rand()-.5)*.22;
+        isInner=i%4===0?1:0;
+      } else if(e.kind===4) {
         const q=i*TAU/n,petal=.62+.38*Math.abs(Math.cos(q*5));
-        vx=Math.cos(q)*petal;vy=Math.sin(q)*petal;vz=(this.rand()-.5)*.24;
+        vTmp.set(Math.cos(q)*petal,Math.sin(q)*petal,(this.rand()-.5)*.26).applyEuler(qEuler);
+        vx=vTmp.x;vy=vTmp.y;vz=vTmp.z;
+        isInner=i>n*.75?1:0;
+      } else if(e.kind===5) {
+        // 12-frond palm + crackling tips
+        const branch=i%12,ba=branch*TAU/12,be=(branch%3-1)*.45;
+        vx=Math.cos(ba)*Math.cos(be)+(this.rand()-.5)*.22;
+        vy=Math.sin(be)+.25+(this.rand()-.5)*.22;
+        vz=Math.sin(ba)*Math.cos(be)+(this.rand()-.5)*.22;
+        isInner=i%3===0?1:0;
       }
-      const speed=(e.kind===3?10:13.2)*(.78+this.rand()*.38),s=this.rand();
+      const baseSpeed=(e.kind===3?13.5:17.5)*(e.scale||1.15);
+      const speed=baseSpeed*(.76+this.rand()*.36),s=this.rand();
       for(let j=0;j<lags;j++) {
         const k=i*lags+j;vel.set([vx*speed,vy*speed,vz*speed],k*3);
-        seed[k]=s;lag[k]=j*.055;
+        seed[k]=s;lag[k]=j*.045;layer[k]=isInner;
       }
     }
     const geo=new T.BufferGeometry();
     geo.setAttribute('position',new T.BufferAttribute(vel,3));
-    geo.setAttribute('aSeed',new T.BufferAttribute(seed,1));geo.setAttribute('aLag',new T.BufferAttribute(lag,1));
-    const mat=this.fireMaterial.clone(),life=e.kind===3?3.5:2.65;
+    geo.setAttribute('aSeed',new T.BufferAttribute(seed,1));
+    geo.setAttribute('aLag',new T.BufferAttribute(lag,1));
+    geo.setAttribute('aLayer',new T.BufferAttribute(layer,1));
+    const mat=this.fireMaterial.clone(),life=e.kind===3?3.8:3.1;
     mat.uniforms.uLife.value=life;mat.uniforms.uTint.value.setHex(e.tint);
+    mat.uniforms.uCoreTint.value.setHex(e.coreTint||0xffe48f);
     mat.uniforms.uKind.value=e.kind;mat.uniforms.uRatio.value=this.space.renderer.getPixelRatio();
     const pts=new T.Points(geo,mat);pts.position.set(x,e.y,e.z);pts.frustumCulled=false;this.root.add(pts);
-    this.dynamic.push({object:pts,start:e.start+e.rise,life:life*1.06+.18,dispose:()=>{geo.dispose();mat.dispose();}});
+    this.dynamic.push({object:pts,start:e.start+e.rise,life:life*1.08+.22,dispose:()=>{geo.dispose();mat.dispose();}});
     const flashMat=new T.SpriteMaterial({map:this.glow,color:e.tint,transparent:true,
       blending:T.AdditiveBlending,depthWrite:false});
     const flash=new T.Sprite(flashMat);flash.position.set(x,e.y,e.z);this.root.add(flash);
     this.flashes.push({object:flash,start:e.start+e.rise,dispose:()=>flashMat.dispose()});
-    for(let j=0;j<(this.space.quality>0?10:5);j++) {
-      const tint=new T.Color(0x9b8399).lerp(new T.Color(e.tint),.19);
-      const sm=new T.SpriteMaterial({map:this.smokeMap,color:tint,rotation:this.rand()*TAU,transparent:true,opacity:.17,depthWrite:false});
-      const puff=new T.Sprite(sm);puff.position.set(x+(this.rand()-.5)*7,e.y+(this.rand()-.5)*4,e.z-1);
+    for(let j=0;j<(this.space.quality>0?12:5);j++) {
+      const tint=new T.Color(0x9b8399).lerp(new T.Color(e.tint),.24);
+      const sm=new T.SpriteMaterial({map:this.smokeMap,color:tint,rotation:this.rand()*TAU,transparent:true,opacity:.18,depthWrite:false});
+      const puff=new T.Sprite(sm);puff.position.set(x+(this.rand()-.5)*9,e.y+(this.rand()-.5)*5,e.z-1);
       this.root.add(puff);this.smoke.push({object:puff,start:e.start+e.rise,
-        dx:(this.rand()-.5)*.36,dy:.1+this.rand()*.12,phase:this.rand()*TAU,dispose:()=>sm.dispose()});
+        dx:(this.rand()-.5)*.42,dy:.12+this.rand()*.14,phase:this.rand()*TAU,dispose:()=>sm.dispose()});
     }
     this.audio.firework(Math.hypot(x,e.y-4,e.z-22),x/25);
-    const light=this.burstLights[this.lightIndex++%2];
-    light.position.set(x,e.y,e.z);light.color.setHex(e.tint);light.intensity=130;
+    const light=this.burstLights[this.lightIndex++%this.burstLights.length];
+    light.position.set(x,e.y,e.z);light.color.setHex(e.tint);light.intensity=220;
     light.userData.start=e.start+e.rise;
     this.lastBurst=e.start+e.rise;
   }
@@ -697,19 +805,28 @@ export class River3D {
       s.object.scale.setScalar(3.1+p*9.5);s.object.position.x+=dt*(s.dx+Math.sin(t*.72+s.phase)*.05);
       s.object.position.y+=dt*s.dy;s.object.material.opacity=.21*(1-p);
     }
+    for(const f of this.flashes) {
+      f.object.scale.setScalar(4+clamp((t-f.start)/.4)*10);
+    }
     for(let i=this.flashes.length-1;i>=0;i--) {
-      const f=this.flashes[i],age=t-f.start,p=clamp(age/.4);
+      const f=this.flashes[i],age=t-f.start,p=clamp(age/.42);
       if(p>=1) {this.root.remove(f.object);f.dispose();this.flashes.splice(i,1);continue;}
-      f.object.scale.setScalar(3+p*7);f.object.material.opacity=(1-p)**2*.85;
+      f.object.scale.setScalar(4.5+p*11);f.object.material.opacity=(1-p)**2*.95;
     }
     for(const l of this.burstLights) {
       const age=t-(l.userData.start??-99);
-      l.intensity=age>=0&&age<.65?130*Math.pow(1-age/.65,2):0;
+      l.intensity=age>=0&&age<.75?220*Math.pow(1-age/.75,2):0;
     }
+    const tm=motion?t:0;
     for(const b of this.boats) {
-      const limit=portrait?23:45,x=(b.x+motion*t*b.speed)*(portrait?.52:1);
-      b.group.position.set(((x+limit)%(limit*2))-limit, motion*Math.sin(t*1.6+b.z)*.035,b.z);
-      b.group.rotation.x=motion*Math.sin(t*1.3+b.x)*.025;
+      const limit=portrait?23:45,rawX=(b.x+tm*b.speed)*(portrait?.52:1);
+      const bx=((rawX+limit)%(limit*2))-limit;
+      const wh=riverWave(bx,b.z,tm);
+      const slopeX=(riverWave(bx+.5,b.z,tm)-riverWave(bx-.5,b.z,tm));
+      const slopeZ=(riverWave(bx,b.z+.5,tm)-riverWave(bx,b.z-.5,tm));
+      b.group.position.set(bx,wh-.04,b.z);
+      b.group.rotation.z=motion?slopeX*.85:0;
+      b.group.rotation.x=motion?-slopeZ*.75:0;
     }
     const txt=smooth((t-16)/1.4)*(1-smooth((t-23)/1.8));
     this.text.material.opacity=txt;

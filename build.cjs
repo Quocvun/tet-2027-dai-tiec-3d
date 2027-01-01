@@ -36,7 +36,7 @@ const html=[
   '<title>Đại tiệc điện ảnh 3D · Chào năm mới 2027</title>',
   '<style>'+css+'</style>',
   '<script type="importmap">'+json(imports)+'</script>',
-  '</head><body><audio id="theme-song" src="./assets/tet-dong-day.mp3" autoplay loop preload="auto"></audio>',
+  '</head><body><audio id="theme-song" src="./assets/tet-dong-day.mp3" loop preload="auto"></audio>',
   '<canvas id="sky" aria-hidden="true"></canvas>',
   '<div class="shade" aria-hidden="true"></div><div id="root"></div>',
   '<script>window.PARTY_ASSETS='+json(assets)+';</script>',

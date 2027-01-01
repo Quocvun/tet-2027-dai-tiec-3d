@@ -1,6 +1,7 @@
-import {loadCountdown,Countdown3D,CountdownCanvas,countdownFrame,countdownDuration} from './countdown.js';
+import {loadCountdown,Countdown3D,CountdownCanvas,countdownFrame,countdownDuration,celebrationDuration} from './countdown.js';
 import {loadRiver,River3D,RiverCanvas,RIVER_DURATION} from './river.js';
 import {FestivalDirector} from './director.js';
+import {Intro3D} from './intro-3d.js';
 
 let canvas = document.getElementById('sky');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -59,14 +60,14 @@ class AmbientAudio {
     this.muted=false; this.step=0; this.enabled=false; this.mood='intro';
     this.track=document.getElementById('theme-song')||new Audio('./assets/tet-dong-day.mp3');
     this.track.loop=true; this.track.preload='auto'; this.track.volume=.46;
-    Promise.resolve(this.track.play()).catch(()=>{this.autoplayBlocked=true;});
   }
-  async start() {
+  async start(resetTrack=false) {
     this.enabled=true;
     try {
       if(!this.ctx) {
         const AudioContextClass=window.AudioContext||window.webkitAudioContext;
         if(!AudioContextClass) {
+          if(resetTrack)this.track.currentTime=0;
           await this.track.play();
           return;
         }
@@ -87,7 +88,8 @@ class AmbientAudio {
       }
       await this.ctx.resume();
       this.track.muted=this.muted;
-      if(this.track.paused) await this.track.play();
+      if(resetTrack) this.track.currentTime=0;
+      if(this.track.paused||resetTrack) await this.track.play();
       this.autoplayBlocked=false;
     } catch { /* Trình duyệt có thể từ chối âm thanh. */ }
   }
@@ -396,8 +398,34 @@ class SpaceScene {
       this.resize();
     }
   }
+  async prepareEnvironment() {
+    if(this.sharedEnv) return this.sharedEnv;
+    const T=this.THREE,pm=new T.PMREMGenerator(this.renderer);
+    try {
+      const hdr=window.PARTY_ASSETS?.hdr;
+      if(hdr) {
+        const {RGBELoader}=await import('three/addons/loaders/RGBELoader.js');
+        const raw=atob(hdr),bytes=new Uint8Array(raw.length);
+        for(let i=0;i<raw.length;i++) bytes[i]=raw.charCodeAt(i);
+        const data=new RGBELoader().parse(bytes.buffer);
+        const tex=new T.DataTexture(data.data,data.width,data.height,T.RGBAFormat,data.type);
+        tex.mapping=T.EquirectangularReflectionMapping;tex.colorSpace=T.LinearSRGBColorSpace;tex.needsUpdate=true;
+        this.sharedEnvTarget=pm.fromEquirectangular(tex);tex.dispose();
+      }
+    } catch {}
+    if(!this.sharedEnvTarget) {
+      const {RoomEnvironment}=await import('three/addons/environments/RoomEnvironment.js');
+      const room=new RoomEnvironment();
+      this.sharedEnvTarget=pm.fromScene(room,.05);room.dispose();
+    }
+    pm.dispose();
+    this.sharedEnv=this.sharedEnvTarget.texture;
+    this.scene.environment=this.sharedEnv;
+    return this.sharedEnv;
+  }
   dispose() {
     this.disposed=true;
+    this.sharedEnvTarget?.dispose();
     this.scene?.traverse(o=>{o.geometry?.dispose(); if(o.material) o.material.dispose();});
     this.bg?.dispose(); this.bloomPass?.dispose(); this.bokehPass?.dispose(); this.outputPass?.dispose();
     this.composer?.dispose(); this.renderer?.dispose();
@@ -444,7 +472,7 @@ class CanvasScene {
   dispose() {}
 }
 
-window.party=new FestivalDirector({SpaceScene,CanvasScene,AmbientAudio,nebula,status,reduced,
+window.party=new FestivalDirector({SpaceScene,CanvasScene,AmbientAudio,Intro3D,nebula,status,reduced,
   replaceCanvas:()=>{const next=canvas.cloneNode(false);canvas.replaceWith(next);canvas=next;},
   onLost:fn=>canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fn();},{once:true})
 });

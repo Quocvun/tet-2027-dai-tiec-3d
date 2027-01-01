@@ -1,4 +1,4 @@
-import {loadCountdown,Countdown3D,CountdownCanvas,countdownFrame,countdownDuration} from './countdown.js';
+import {loadCountdown,Countdown3D,CountdownCanvas,countdownFrame,countdownDuration,celebrationDuration} from './countdown.js';
 import {loadRiver,River3D,RiverCanvas,RIVER_DURATION} from './river.js';
 import {FestivalState,STAGES} from './festival-state.js';
 import {FestivalWorld} from './festival-world.js';
@@ -6,14 +6,20 @@ import {FestivalFlat} from './festival-flat.js';
 import {ModelBank} from './model-loader.js';
 const clamp=x=>Math.max(0,Math.min(1,x));
 const smooth=x=>{x=clamp(x);return x*x*(3-2*x);};
-const wipes=['cloud','petals','light','portal','book'];
 const ORDER=['countdown','river',...STAGES.map(s=>s[0])];
+function wipeFor(from,to) {
+  if(to==='flowers') return 'petals';
+  if(to==='tribute') return 'cloud';
+  if(to==='mc'||to==='awards') return 'portal';
+  if(from==='tribute'||to==='catch'||to==='pigs'||to==='race'||to==='wheel') return 'portal';
+  return 'light';
+}
 export class FestivalDirector {
-  constructor({SpaceScene,CanvasScene,AmbientAudio,nebula,status,reduced,replaceCanvas,onLost}) {
-    Object.assign(this,{SpaceScene,CanvasScene,nebula,status,reduced,replaceCanvas,onLost});
+  constructor({SpaceScene,CanvasScene,AmbientAudio,Intro3D,nebula,status,reduced,replaceCanvas,onLost}) {
+    Object.assign(this,{SpaceScene,CanvasScene,AmbientAudio,Intro3D,nebula,status,reduced,replaceCanvas,onLost});
     this.audio=new AmbientAudio();this.state=new FestivalState(k=>this.audio.effect(k));
     this.phase='loading';this.id='intro';this.elapsed=0;this.time=0;this.last=0;
-    this.look={x:0,y:0};this.lastHud='';this.lastDigit='';this.wipeIndex=0;this.wishHold=false;this.paused=false;
+    this.look={x:0,y:0};this.lastHud='';this.lastDigit='';this.wishHold=false;this.paused=false;
   }
   async init() {
     const bg=this.nebula();this.bg=bg;
@@ -21,6 +27,10 @@ export class FestivalDirector {
       const T=await Promise.race([import('three'),new Promise((_,r)=>setTimeout(()=>r(Error('timeout')),8000))]);
       this.T=T;this.scene=new this.SpaceScene(T,bg);this.scene.init();this.scene.bloom();
       this.models=new ModelBank(T);this.scene.models=this.models;this.models.preloadBackground(3);
+      await this.scene.prepareEnvironment().catch(()=>{});
+      if(this.Intro3D&&!this.isFlat) {
+        try {this.introVisual=new this.Intro3D(T,this.scene);} catch {}
+      }
       this.onLost(()=>this.fallback());
       await Promise.all([
         Promise.race([loadCountdown(),new Promise((_,r)=>setTimeout(()=>r(Error('timeout')),8000))])
@@ -48,7 +58,10 @@ export class FestivalDirector {
     addEventListener('pagehide',e=>{if(!e.persisted){cancelAnimationFrame(this.raf);this.clear();this.scene?.dispose();this.audio.dispose();}});
     this.phase='ready';this.status('ready');this.raf=requestAnimationFrame(t=>this.frame(t));
   }
-  clear() {this.visual?.dispose?.();this.visual=null;}
+  clear() {
+    this.introVisual?.dispose?.();this.introVisual=null;
+    this.visual?.dispose?.();this.visual=null;
+  }
   fallback() {
     const id=this.id;this.clear();this.scene?.dispose();this.replaceCanvas();
     this.scene=new this.CanvasScene(this.bg);this.scene.init();this.isFlat=true;
@@ -83,12 +96,14 @@ export class FestivalDirector {
   switchTo(id) {
     this.state.finishRound(this.id);
     this.scene.focus?.(null);
+    if(this.introVisual){this.introVisual.dispose();this.introVisual=null;}
     // Giữ môi trường PBR giữa các cảnh cùng bộ dựng, giải phóng khi rời bộ dựng.
     const nextWorld=STAGES.some(s=>s[0]===id)&&this.visual===this.world&&!!this.world;
     if(nextWorld) {this.visual=null;} else {
       this.clear();if(this.world){this.world=null;}
     }
     this.id=id;this.elapsed=0;this.lastDigit='';
+    if(id==='countdown') this.audio.start(true);
     if(STAGES.some(s=>s[0]===id))this.state.enter(id);
     this.audio.setMood(id==='countdown'?'intro':id);
     this.make(id);
@@ -96,8 +111,9 @@ export class FestivalDirector {
   }
   transition(id) {
     if(this.transitioning)return;
-    this.transitioning={to:id,t:0,switched:false,kind:wipes[this.wipeIndex++%wipes.length]};
-    window.partyWipe=this.transitioning.kind;this.status('scene-transition');
+    const kind=wipeFor(this.id,id);
+    this.transitioning={to:id,t:0,switched:false,kind};
+    window.partyWipe=kind;this.status('scene-transition');
   }
   publishHud() {
     const hud={...this.state.hud(),stageId:this.id,elapsed:this.elapsed,paused:this.paused};
@@ -112,8 +128,8 @@ export class FestivalDirector {
       const wishHold=this.id==='lanterns'&&this.wishHold;
       const tr=this.transitioning;
       if(tr) {
-        const tdt=Math.min(Math.max(raw,0),.35);
-        tr.t+=tdt;const p=clamp(tr.t/.95),cover=smooth(p<.5?p*2:(1-p)*2),css=document.documentElement.style;
+        const tdt=Math.min(Math.max(raw,0),.25);
+        tr.t+=tdt;const p=clamp(tr.t/.72),cover=smooth(p<.5?p*2:(1-p)*2),css=document.documentElement.style;
         css.setProperty('--wipe-cover',String(cover));css.setProperty('--iris-radius',(cover*83)+'vmax');
         css.setProperty('--iris-strength',String(cover));css.setProperty('--iris-angle',((p-.5)*80)+'deg');
         css.setProperty('--wipe-progress',String(p));
@@ -130,7 +146,7 @@ export class FestivalDirector {
           if(f.text!==this.lastDigit) {
             this.lastDigit=f.text;this.audio.cue(f.final);this.status(f.final?'celebrate':'countdown',f.text);
           }
-          if(this.elapsed>=countdownDuration+2.6)this.transition('river');
+          if(this.elapsed>=countdownDuration+celebrationDuration)this.transition('river');
         } else if(this.id==='river') {
           if(this.elapsed>=RIVER_DURATION)this.transition('mc');
         } else if(this.id!=='intro'&&!wishHold) {
@@ -140,7 +156,8 @@ export class FestivalDirector {
           if(i>=0&&i<STAGES.length-1&&this.state.t>=STAGES[i][1])this.transition(STAGES[i+1][0]);
         }
       }
-      if(this.id==='countdown')this.visual?.update(countdownFrame(this.elapsed),this.time,this.reduced.matches);
+      if(this.id==='intro')this.introVisual?.update(this.time,this.look,this.reduced.matches);
+      else if(this.id==='countdown')this.visual?.update(countdownFrame(this.elapsed),this.time,this.reduced.matches);
       else if(this.id==='river')this.visual?.update(this.elapsed,dt,this.reduced.matches);
       else if(this.visual instanceof FestivalWorld||this.visual instanceof FestivalFlat)
         this.visual.update(['lanterns','closing','end'].includes(this.id)?this.time:this.state.t,dt,this.state,this.reduced.matches);
@@ -157,7 +174,11 @@ export class FestivalDirector {
     this.raf=requestAnimationFrame(t=>this.frame(t));
   }
   start(stageId='countdown') {
-    if(this.phase==='ready') {this.paused=false;this.state.reset();this.phase='playing';this.audio.start();this.transition(ORDER.includes(stageId)?stageId:'countdown');}
+    if(this.phase==='ready') {
+      this.paused=false;this.state.reset();this.phase='playing';
+      this.audio.start(stageId==='countdown');
+      this.transition(ORDER.includes(stageId)?stageId:'countdown');
+    }
   }
   jumpTo(stageId) {
     if(this.transitioning||!ORDER.includes(stageId))return;
@@ -176,6 +197,10 @@ export class FestivalDirector {
   reset() {
     if(this.transitioning)return;
     this.clear();this.world?.dispose?.();this.world=null;this.id='intro';this.phase='ready';this.elapsed=0;this.paused=false;this.state.reset();
+    if(this.Intro3D&&!this.isFlat) {
+      try {this.introVisual=new this.Intro3D(this.T,this.scene);} catch {}
+    }
+    this.audio.pause();
     this.audio.setMood('intro');this.status('ready');
   }
   spin(){if(!this.transitioning){this.state.startSpin();this.publishHud();}}

@@ -93,82 +93,83 @@ export function buildAvenue(w) {
   wood.map=bark;wood.bumpMap=bark;wood.bumpScale=.085;
   const branches=[],roots=[],leafList=[],petalList=[],pistils=[],buds=[],litter=[],trees=[],lanternPos=[];
   function segment(a,b,r,c) {branches.push({a,b,r,c});}
-  const count=w.space.quality===0?9:12;
-  const leavesPerCluster=w.space.quality===0?8:w.space.quality===1?10:12;
+  const count=w.space.quality===0?10:14;
+  const leavesPerCluster=w.space.quality===0?10:w.space.quality===1?13:16;
   for(const side of [-1,1]) for(let ti=0;ti<count;ti++) {
-    const random=rng(2027+ti*911+side*17003),z=11-ti*4.55+random()*1.1;
-    const x=side*(4.43+random()*.55),height=3.5+random()*1.28,species=(ti+side+2)%2;
+    const random=rng(2027+ti*911+side*17003),z=12-ti*4.4+random()*.9;
+    const x=side*(4.65+random()*.55),height=4.85+random()*1.55,species=(ti+side+2)%2;
     const trunk=[];
-    for(let i=0;i<=9;i++) {
-      const y=height*i/9-.12;
-      trunk.push(w.V(x+Math.sin(i*.53+ti)*.055*i/9,y,z+Math.cos(i*.43+side)*.04*i/9));
+    for(let i=0;i<=11;i++) {
+      const u=i/11,y=height*u-.16;
+      const archIn=-side*Math.pow(u,1.7)*.55;
+      trunk.push(w.V(x+archIn+Math.sin(i*.62+ti)*.11*u,y,z+Math.cos(i*.48+side)*.08*u));
     }
-    for(let i=1;i<trunk.length;i++)segment(trunk[i-1],trunk[i],.36*Math.pow(1-i/11,1.32),0x79553a);
-    for(let root=0;root<5;root++) {
-      const a=root*TAU/5+random()*.34;
-      const end=w.V(x+Math.cos(a)*(.5+random()*.3),-.1+random()*.15,z+Math.sin(a)*(.45+random()*.28));
-      roots.push({a:w.V(x,-.17,z),b:end,r:.18+random()*.045,c:0x76543a});
+    for(let i=1;i<trunk.length;i++)segment(trunk[i-1],trunk[i],.44*Math.pow(1-i/13,1.25),0x6b472e);
+    for(let root=0;root<6;root++) {
+      const a=root*TAU/6+random()*.32;
+      const end=w.V(x+Math.cos(a)*(.68+random()*.36),-.12+random()*.16,z+Math.sin(a)*(.62+random()*.34));
+      roots.push({a:w.V(x,-.19,z),b:end,r:.22+random()*.05,c:0x68452c});
     }
     let tip=0;
     const grow=(start,direction,len,r,depth,sideDir)=>{
       const dir=direction.clone().normalize(),end=start.clone().addScaledVector(dir,len);
-      segment(start,end,r,depth?0x79553a:0x906645);
+      segment(start,end,r,depth?0x714d33:0x8c6241);
       if(depth) {
         for(let j=0;j<2;j++) {
-          const angle=sideDir*(j?1:-1)*(depth===2?.86:1.04)+(random()-.5)*.48;
-          const outward=w.V(Math.cos(angle),.4+random()*.24,Math.sin(angle)*.34);
-          const next=dir.clone().multiplyScalar(.52+random()*.1).add(outward.multiplyScalar(.69))
-            .add(w.V((random()-.5)*.18,.2+random()*.14,(random()-.5)*.28)).normalize();
-          grow(end,next,len*(.63+random()*.12),r*.66,depth-1,sideDir*(j?1:-1));
+          const angle=sideDir*(j?1:-1)*(depth===2?.78:.98)+(random()-.5)*.52;
+          const outward=w.V(Math.cos(angle),.36+random()*.28,Math.sin(angle)*.42);
+          const next=dir.clone().multiplyScalar(.54+random()*.12).add(outward.multiplyScalar(.72))
+            .add(w.V((random()-.5)*.2,.18+random()*.14,(random()-.5)*.3)).normalize();
+          grow(end,next,len*(.68+random()*.14),r*.66,depth-1,sideDir*(j?1:-1));
         }
         return;
       }
       const seed=random();
-      for(let cl=0;cl<6;cl++) {
-        const a=cl*TAU/6+seed*TAU,rad=w.V(Math.cos(a),.15+random()*.5,Math.sin(a)).normalize();
-        const center=end.clone().addScaledVector(dir,(random()-.36)*.4).addScaledVector(rad,.09+random()*.17);
+      for(let cl=0;cl<9;cl++) {
+        const a=cl*TAU/9+seed*TAU,rad=w.V(Math.cos(a),.12+random()*.55,Math.sin(a)).normalize();
+        const center=end.clone().addScaledVector(dir,(random()-.32)*.48).addScaledVector(rad,.12+random()*.22);
       for(let j=0;j<leavesPerCluster;j++) {
-          const angle=j*TAU/leavesPerCluster+random()*.42,radius=.10+Math.sqrt(random())*.29;
-          const volume=w.V(Math.cos(angle), (random()-.5)*.7, Math.sin(angle)).normalize().multiplyScalar(radius);
+          const angle=j*TAU/leavesPerCluster+random()*.42,radius=.12+Math.sqrt(random())*.36;
+          const volume=w.V(Math.cos(angle), (random()-.5)*.75, Math.sin(angle)).normalize().multiplyScalar(radius);
           const axis=rad.clone().multiplyScalar(.28+random()*.38).add(volume.clone().normalize().multiplyScalar(.48))
             .add(w.V((random()-.5)*.2,.14,(random()-.5)*.2)).normalize();
           const p=center.clone().add(volume);
           const q=new T.Quaternion().setFromUnitVectors(w.V(0,1,0),axis);q.multiply(new T.Quaternion().setFromAxisAngle(w.V(0,1,0),random()*TAU));
-          leafList.push({p,q,s:.17+random()*.105,c:[0x355c31,0x486e35,0x658342,0x7b8c49][Math.floor(random()*4)]});
+          leafList.push({p,q,s:.19+random()*.12,c:[0x315c2d,0x456f33,0x648640,0x7d9248][Math.floor(random()*4)]});
         }
-        if(cl%2===0||seed>.4) {
-          const at=center.clone().addScaledVector(rad,.29);
+        if(cl%2===0||seed>.22) {
+          const at=center.clone().addScaledVector(rad,.31);
           const tint=species===0
-            ?[0xff8cab,0xffb5c4,0xf16c91][Math.floor(random()*3)]
-            :[0xffbc22,0xf5d064,0xffdf86][Math.floor(random()*3)];
-          const petals=5+(random()>.7?1:0),phase=random()*TAU;
+            ?[0xff7ca4,0xffb3c7,0xf05c88,0xffcfe0][Math.floor(random()*4)]
+            :[0xffbc18,0xf6d358,0xffe484,0xf9aa1e][Math.floor(random()*4)];
+          const petals=5+(random()>.65?1:0),phase=random()*TAU;
           for(let j=0;j<petals;j++) {
             const a=phase+j*TAU/petals;
             const axis=rad.clone().addScaledVector(dir,.28+random()*.2).normalize();
             const q=new T.Quaternion().setFromUnitVectors(w.V(0,1,0),axis);
             q.multiply(new T.Quaternion().setFromAxisAngle(w.V(0,0,1),a));
-            const p=at.clone().add(w.V(Math.cos(a)*.064,.025,Math.sin(a)*.064));
-            petalList.push({p,q,s:.13+random()*.04,c:tint,phase:seed});
+            const p=at.clone().add(w.V(Math.cos(a)*.075,.028,Math.sin(a)*.075));
+            petalList.push({p,q,s:.155+random()*.05,c:tint,phase:seed});
           }
-          pistils.push({p:at.clone().addScaledVector(dir,.095),s:.031+random()*.014,c:species===0?0xffc352:0xb87c2d});
-          if(random()>.62)buds.push({p:at.clone().addScaledVector(rad,.09),s:.047+random()*.025,
-            c:species===0?0xd66e87:0xe6a832});
+          pistils.push({p:at.clone().addScaledVector(dir,.105),s:.036+random()*.015,c:species===0?0xffc654:0xc27c24});
+          if(random()>.5)buds.push({p:at.clone().addScaledVector(rad,.095),s:.054+random()*.028,
+            c:species===0?0xd86281:0xe8a82e});
         }
       }
       tip++;
     };
-    for(let level=0;level<6;level++) {
-      const y=height*(.18+level*.112),index=Math.min(9,Math.floor((y+.12)/height*9));
-      const start=trunk[index].clone(),sides=level<2?[-1,1]:[level%2?-1:1];
+    for(let level=0;level<7;level++) {
+      const y=height*(.20+level*.105),index=Math.min(11,Math.floor((y+.16)/height*11));
+      const start=trunk[index].clone(),sides=level<3?[-1,1]:[level%2?-1:1];
       sides.forEach(s=>{
-          const dir=w.V(s*(.48+random()*.34),.72+random()*.24,(random()-.5)*.56);
-          grow(start,dir,1.38+random()*.62,.097,2,s);
+          const dir=w.V(s*(.45+random()*.38)-side*.22,.68+random()*.26,(random()-.5)*.62);
+          grow(start,dir,1.65+random()*.75,.118,2,s);
       });
     }
     trees.push({x,z,phase:random()*TAU,side,species});
-    lanternPos.push({x:side*(3.77+random()*.12),y:2.45+random()*.34,z:z+random()*.35,species});
-    for(let j=0;j<16;j++)litter.push({p:w.V(x+(random()-.5)*4,-.225,z+(random()-.5)*4),
-      rot:random()*TAU,c:species===0?(random()>.5?0xf1a4b4:0xe990a6):0xf1c958});
+    lanternPos.push({x:side*(3.55+random()*.15),y:2.85+random()*.45,z:z+random()*.35,species});
+    for(let j=0;j<24;j++)litter.push({p:w.V(x+(random()-.5)*4.6,-.225,z+(random()-.5)*4.6),
+      rot:random()*TAU,c:species===0?(random()>.5?0xf29eb4:0xe98aa6):0xf5cd52});
     void tip;
   }
   const branchGeo=w.own(new T.CylinderGeometry(.58,1,1,10,1)),up=w.V(0,1,0),obj=new T.Object3D();
@@ -204,14 +205,12 @@ export function buildAvenue(w) {
   const fallen=instances(litter,()=>organicLeaf(T,'flower'),flowerMat,(d,v)=>{
     d.position.copy(v.p);d.rotation.set(0,v.rot,Math.PI/2);d.scale.set(.1,.2,.035);
   });
-  const gold=w.mat(0xd4a75f,{metalness:.62,roughness:.26}),silk=w.mat(0xe74736,{
-    color:0xffe0a3,emissive:0x792012,emissiveIntensity:.65,roughness:.42
+  const gold=w.mat(0xe5b95e,{metalness:.68,roughness:.24}),silk=w.mat(0xe02c22,{
+    emissive:0xff511c,emissiveIntensity:.85,roughness:.38
   });
   const bulb=w.basic(0xffdf9a),clusterLights=[];
   const lanternPositions=[];
-  for(const p of lanternPos)for(let j=0;j<3;j++) {
-    const a=j*TAU/3;lanternPositions.push({p:w.V(p.x+Math.cos(a)*.12,p.y,p.z+Math.sin(a)*.12),s:.22+.018*j});
-  }
+  for(const p of lanternPos) lanternPositions.push({p:w.V(p.x,p.y-.08,p.z),s:.21});
   const lantern=instances(lanternPositions,()=>new T.SphereGeometry(1,16,12),silk,(d,v)=>{
     d.position.copy(v.p);d.scale.set(v.s,v.s*1.24,v.s*.86);
   });
@@ -260,11 +259,48 @@ export function buildAvenue(w) {
     w.box(w.root,tieMat,px-.16,.34,pz,.045,.235,.50);
     // Dưa hấu Tết.
     w.ball(w.root,melonMat,px+.22,.36,pz,.18,.21,.18);
+    // Chậu Cúc Mâm Xôi vàng rực & Quất cảnh Tết bên đường hoa.
+    const potX=-side*3.35;
+    w.cone(w.root,w.mat(0xa83828,{roughness:.55}),potX,.02,pz,.34,.25,.42,16);
+    const mumMat=w.mat(0xffc928,{emissive:0x6e4804,emissiveIntensity:.35,roughness:.5});
+    for(let m=0;m<9;m++) {
+      const ma=m*TAU/9,mr=m===0?0:.18;
+      w.ball(w.root,mumMat,potX+Math.cos(ma)*mr,.34+(m===0?.08:0),pz+Math.sin(ma)*mr,.13,.11,.13);
+    }
     w.attachModel(w.root,'cherry-blossom-bonsai',{x:side*3.4,y:-.25,z:pz-4.5,scale:1.45,ry:-side*.5});
     w.attachModel(w.root,'potted-lucky-bamboo',{x:-side*3.4,y:-.25,z:pz-4.5,scale:1.2});
-    const rl=w.attachModel(w.root,'red-paper-lantern',{x:side*2.65,y:3.1,z:pz-2,scale:.62,emissive:0xff581c,emissiveIntensity:1.1});
+    w.attachModel(w.root,'red-envelope',{x:side*3.65,y:2.65,z:pz-.3,scale:.42,ry:side*.4,emissive:0x7a0c12,emissiveIntensity:.38});
+    const rl=w.attachModel(w.root,'red-paper-lantern',{x:side*2.65,y:3.1,z:pz-2,scale:.62,emissive:0x7a1a08,emissiveIntensity:.45});
     if(rl)realLanterns.push({rl,phase:idx*1.3});
   }
+  // Cổng chào Tết Tây & Tết Ta 2027 rực rỡ với dây đèn ấm & cây thông pha lê ánh vàng champagne.
+  const yearSign=w.texture(512,128,(c,a,b)=>{
+    c.fillStyle='#8c141d';c.fillRect(0,0,a,b);
+    c.strokeStyle='#ffd978';c.lineWidth=6;c.strokeRect(6,6,a-12,b-12);
+    c.fillStyle='#ffe8a3';c.textAlign='center';c.textBaseline='middle';c.font='700 44px "Noto Serif", serif';
+    c.fillText('✦ TẾT 2027 · ĐINH MÙI ✦',a/2,b/2,a-24);
+  });
+  w.mesh(new T.PlaneGeometry(3.5,.88),w.basic(0xffffff,{map:yearSign,side:T.DoubleSide}),0,4.55,7.2);
+  const champMat=w.mat(0xffe19c,{metalness:.85,roughness:.18,emissive:0x7a480c,emissiveIntensity:.45});
+  for(const side of [-1,1]) {
+    // Cây Nêu Tết truyền thống + tháp đèn Tết Tây ánh vàng champagne.
+    w.cone(w.root,w.mat(0x7c8b44,{roughness:.6}),side*5.2,2.5,2.2,.05,.08,5.6,10);
+    w.ring(w.root,gold,side*5.2,4.85,2.2,.24,.02,true);
+    w.mesh(new T.PlaneGeometry(.42,1.65),w.basic(0xffffff,{map:w.label('TÂN XUÂN','#b01724','#ffe49c',96,320),side:T.DoubleSide}),side*5.2,3.8,2.3);
+    for(let tier=0;tier<4;tier++) {
+      w.cone(w.root,champMat,side*3.65,.35+tier*.48,-24.5,.04+tier*.04,.38-tier*.07,.55,16);
+    }
+    w.ball(w.root,w.basic(0xfff0b0),side*3.65,2.32,-24.5,.11,.11,.11);
+  }
+  // Dây đèn fairy lights ấm giăng qua các cổng vòm.
+  const fairyPts=[];
+  for(let z=7;z>=-40;z-=9) {
+    for(let k=0;k<=14;k++) {
+      const u=k/14,fx=-3.4+u*6.8,fy=3.95-Math.sin(u*Math.PI)*.42;
+      w.stamp(fairyPts,fx,fy,z-.1,.045,.045,.045,0,0,0,k%2?0xffe394:0xff9c72);
+    }
+  }
+  w.batch(w.root,new T.SphereGeometry(1,6,5),w.basic(0xffffff),fairyPts);
   const fog=driftingMist(w,Array.from({length:18},(_,i)=>[(i%2?1:-1)*(4.5+w.rand()*2.5),.35+w.rand()*.5,12-i*3,5,.9]));
   const fallCount=w.space.quality===0?130:260,flakes=[];
   for(let i=0;i<fallCount;i++)flakes.push({x:(w.rand()-.5)*10,y:w.rand()*7,z:8-w.rand()*54,

@@ -154,16 +154,15 @@ function App() {
       </label>}
       <a className="credit" href="https://commons.wikimedia.org/wiki/File:Ho_Chi_Minh_1946.jpg" target="_blank" rel="noreferrer">Nguồn ảnh</a>
     </section>}
-    {['countdown','celebrate','river'].includes(phase)&&<section className={'count-ui '+(phase==='river'?'river-ui':'')}>
-      <div className="count-heading"><div className="eyebrow"><i/> {phase==='river'?'ĐÊM GIAO THỪA':'KHOẢNH KHẮC GIAO THỪA'} <i/></div>
-      <h2>{phase==='river'?'Đêm hội bên sông':phase==='celebrate'?'Chúc mừng năm mới':'Đếm ngược'}</h2>
-      <p className="communal-greeting">Chúc mọi người năm 2027 bình an, mạnh khỏe và tràn đầy niềm vui</p></div>
+    {['countdown','celebrate','river'].includes(phase)&&<section className={'count-ui '+(phase==='river'?'river-ui':phase==='celebrate'?'celebrate-ui':'')}>
+      <div className="count-heading"><div className="eyebrow"><i/> {phase==='river'?'ĐÊM GIAO THỪA':'celebrate'===phase?'XUÂN ĐINH MÙI · 2027':'KHOẢNH KHẮC GIAO THỪA'} <i/></div>
+      <h2>{phase==='river'?'Đêm hội bên sông':phase==='celebrate'?'Chúc mừng năm mới 2027':'Đếm ngược'}</h2>
+      <p className="communal-greeting">{phase==='celebrate'?'Vạn sự như ý · An khang thịnh vượng · Đón ánh bình minh 2027':'Chúc mọi người năm 2027 bình an, mạnh khỏe và tràn đầy niềm vui'}</p></div>
     </section>}
     {phase==='mc'&&<section className="story-caption"><div className="eyebrow"><i/> MC ANH DÊ <i/></div>
       <p key={hud.line}>{hud.line}</p></section>}
-    {phase==='flowers'&&<section className="scene-title"><div className="eyebrow"><i/> SẮC XUÂN <i/></div><h2>Đường hoa xuân</h2></section>}
+    {phase==='flowers'&&<section className="scene-title"><div className="eyebrow"><i/> SẮC XUÂN 2027 <i/></div><h2>Đường hoa xuân</h2></section>}
     {phase==='tribute'&&<section className="tribute">
-      <div className="tribute-photo"><img src={photo} alt="Chủ tịch Hồ Chí Minh"/></div>
       <h2>Đời đời nhớ ơn Chủ tịch Hồ Chí Minh</h2>
       <div className="tribute-timeline" aria-label="Một số dấu mốc lịch sử">
         <p><b>5/6/1911</b><span>Rời Tổ quốc tìm con đường cứu nước</span></p>
@@ -175,6 +174,7 @@ function App() {
       <div className="game-top"><div className="eyebrow">TRÒ CHƠI 3D</div><h2>{labels[phase]}</h2>
         <div className="game-stats"><span>{hud.seconds}s</span><span>{phase==='wheel'?'Vòng quay':'Điểm '+hud.score}</span>
           {phase==='catch'&&<span>Combo {hud.combo||0}</span>}
+          {phase==='catch'&&hud.fever&&<span className="achieved-tag">✦ Mai Vàng ×2</span>}
           {phase==='pigs'&&<span>Combo {hud.pigCombo||0}</span>}
           {phase==='race'&&<span>Cổng {hud.race?.hits||0}/9</span>}
           {hud.won&&<span className="achieved-tag">✦ Đã đạt</span>}</div>

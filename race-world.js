@@ -1,5 +1,6 @@
 import {RACE_GATES,RACE_LOGS,RACE_LENGTH} from './festival-state.js';
 import {driftingMist} from './festival-effects.js';
+import {riverWave} from './river.js';
 const TAU=Math.PI*2;
 export function buildRace(w) {
   const T=w.T,gold=w.mat(0xeab65e,{metalness:.68,roughness:.22});
@@ -202,9 +203,12 @@ export function buildRace(w) {
       temp.rotation.set(-Math.PI/2,0,0);temp.scale.set(1,k,1);temp.updateMatrix();streak.setMatrixAt(i,temp.matrix);
     });streak.instanceMatrix.needsUpdate=true;
     if(w.reflect)w.reflect.material.uniforms.uTime.value=m?t:0;
-    boat.position.set(x,m?Math.sin(t*3)*.055:0,0);
-    boat.rotation.x=m?Math.sin(t*2.8)*.035+Math.sin(t*24)*.13*impact-boost*.035:0;
-    boat.rotation.z=m?(r.target-r.lane)*-.18+Math.sin(t*19)*.10*impact:0;
+    const wt=m?t:0;
+    const wy=riverWave(x,travel,wt),wyF=riverWave(x,travel+1.1,wt),wyR=riverWave(x+.9,travel,wt);
+    const wavePitch=Math.atan2(wy-wyF,1.1),waveRoll=Math.atan2(wy-wyR,.9);
+    boat.position.set(x,wy*.42+.04,0);
+    boat.rotation.x=(m?wavePitch*.55+Math.sin(t*24)*.13*impact-boost*.035:0);
+    boat.rotation.z=(m?waveRoll*.45+(r.target-r.lane)*-.18+Math.sin(t*19)*.10*impact:0);
     boat.rotation.y=m?(r.target-r.lane)*-.12+Math.sin(t*21)*.09*impact:0;
     rowerBody.rotation.z=m?Math.sin(t*4.3)*.045+Math.sin(t*24)*.09*impact:0;
     const finishPose=r.finished ? .16 : 0;
@@ -225,10 +229,12 @@ export function buildRace(w) {
     if(r.rivals)r.rivals.forEach((rv,idx)=>{
       const rb=rivalBoats[idx];
       if(!rb)return;
-      const rz=travel-rv.dist;
+      const rz=travel-rv.dist,rx=rv.lane*3.8;
       rb.visible=rz<14&&rz>-95;
-      rb.position.set(rv.lane*3.8,m?Math.sin(t*3.2+idx)*.05:0,rz);
-      rb.rotation.x=m?Math.sin(t*2.6+idx)*.03:0;
+      const rwy=riverWave(rx,rv.dist,wt),rwyF=riverWave(rx,rv.dist+1.1,wt),rwyR=riverWave(rx+.9,rv.dist,wt);
+      rb.position.set(rx,rwy*.42+.04,rz);
+      rb.rotation.x=m?Math.atan2(rwy-rwyF,1.1)*.52:0;
+      rb.rotation.z=m?Math.atan2(rwy-rwyR,.9)*.4:0;
     });
     wakes.forEach((line,i)=>{
       const p=(i/6+(m?travel:0)*.028)%1,k=.55+p*3;
