@@ -4,7 +4,7 @@ Mở index.html bằng Chrome hoặc Edge rồi chọn chế độ và Bắt đ�
 
 ## Hành trình
 
-Các cảnh tự chuyển theo thứ tự đếm ngược, pháo hoa bên sông, MC Anh Dê, đường hoa xuân, lễ tưởng niệm, Hứng Lộc, Đập Heo Đất, Đua Thuyền Hoa, Vòng Quay May Mắn, trao giải và thả đèn. Bộ đếm có đúng 10 giây, rồi số 3D vỡ thành hạt giữa lớp sương, ánh vàng và cánh hoa. Chỉ màn kết có nút Xem lại. Hành trình khoảng 4 phút. Đồng hồ dừng khi tab bị ẩn.
+Các cảnh tự chuyển theo thứ tự đếm ngược, pháo hoa bên sông, MC Anh Dê, đường hoa xuân, lễ tưởng niệm, Hứng Lộc, Đập Heo Đất, Đua Thuyền Hoa, Vòng Quay May Mắn, trao giải và thả đèn. Bộ đếm có đúng 10 giây, rồi số 3D vỡ thành hạt giữa lớp sương, ánh vàng và cánh hoa. Người chơi có thể dùng thanh **Sự kiện ▾**, **Tạm dừng** hoặc **Cảnh sau →** ở góc trên bên phải để chuyển nhanh đến bất kỳ màn nào. Hành trình khoảng 4 phút. Đồng hồ dừng khi tab bị ẩn.
 
 ## Chơi
 
@@ -24,5 +24,5 @@ Chọn Tự động, Cao hoặc Nhẹ ở mục Đồ họa trên màn mở đ�
 
 Chạy npm install rồi npm run build để tạo lại index.html. Chạy npm start và mở http://localhost:8000 nếu muốn dùng máy chủ cục bộ.
 
-Ảnh chân dung mặc định từ Wikimedia Commons. HDRI Night Bridge của Sergej Majboroda từ Poly Haven thuộc CC0 và được nhúng trong HTML. Nếu HDRI không đọc được, chương trình tạo môi trường ánh sáng bằng mã. Giấy phép phông chữ nằm trong assets.
+Ảnh chân dung mặc định từ Wikimedia Commons. HDRI Night Bridge của Sergej Majboroda từ Poly Haven thuộc CC0 và được nhúng trong HTML. Các mô hình 3D GLB trong `assets/models/` (Đèn lồng, Thuyền rồng, Hoa sen, Khuê Văn Các, Chùa Một Cột, Lư hương đồng, Bao lì xì, Giỏ mây, Heo đất, Vồ gỗ, Đồng hồ, Cúp vàng, Trống lễ hội, Bonsai hoa đào, Trúc may mắn, Cầu gỗ, Micro sân khấu, Đồng tiền vàng) thuộc giấy phép CC0 1.0 từ thư viện Mint / Poly Haven / Smithsonian Institution. Nếu HDRI hoặc GLB không đọc được, chương trình tự dùng mô hình/môi trường dựng bằng mã dự phòng. Giấy phép phông chữ nằm trong assets.
 

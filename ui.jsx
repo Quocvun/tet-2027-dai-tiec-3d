@@ -1,6 +1,12 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {MODES,RACE_LENGTH} from './festival-state.js';
+import {MODES,PRIZE_POINTS,PRIZES,RACE_LENGTH} from './festival-state.js';
+const CHAPTERS=[
+  ['countdown','Đếm ngược 2027'],['river','Pháo hoa bên sông'],['mc','MC Anh Dê'],
+  ['flowers','Đường hoa xuân'],['tribute','Lễ tưởng niệm'],['catch','Hứng Lộc'],
+  ['pigs','Đập Heo Đất'],['race','Đua Thuyền Hoa'],['wheel','Vòng Quay May Mắn'],
+  ['awards','Lễ trao giải'],['lanterns','Thả đèn hoa đăng']
+];
 function Ornament() {
   return <svg className="celestial" viewBox="0 0 600 600" aria-hidden="true">
     <g fill="none" stroke="currentColor">
@@ -44,6 +50,7 @@ function App() {
   const [wishOpen,setWishOpen]=useState(false),[sentWish,setSentWish]=useState(''),[sentName,setSentName]=useState('');
   const [mode,setMode]=useState('classic');
   const [graphics,setGraphics]=useState('auto');
+  const [menuOpen,setMenuOpen]=useState(false);
   const input=useRef(null),urlRef=useRef(''),request=useRef(0);
   useEffect(()=>{
     const change=()=>{
@@ -74,9 +81,9 @@ function App() {
   const labels={catch:'Hứng Lộc',pigs:'Đập Heo Đất',race:'Đua Thuyền Hoa',wheel:'Vòng Quay May Mắn'};
   const titles={flowers:'Đường hoa xuân',awards:'Lễ trao giải',lanterns:'Thả đèn hoa đăng',
     closing:'Chúc mừng năm mới',end:'Hẹn một mùa xuân mới'};
-  const hints={catch:'Di chuyển giỏ để hứng lì xì · Né đồng hồ deadline',pigs:'Chạm vào heo đang trồi lên · Có thể dùng phím 1–9',
-    race:'Kéo ngang hoặc dùng ← → / A D · Qua cổng, né khúc gỗ',
-    wheel:'Chạm vào vòng quay để quay sớm'};
+  const hints={catch:'Di chuyển giỏ hứng lì xì & tiền vàng · Né đồng hồ deadline',pigs:'Chạm vào heo đang trồi lên · Có thể dùng phím 1–9',
+    race:'Kéo ngang hoặc dùng ← → / A D · Qua cổng vàng, né khúc gỗ',
+    wheel:'Chạm vào vòng quay hoặc bấm Quay để thử vận đầu năm'};
   const mailto=(message=wish,sender=name)=>{
     const subject=encodeURIComponent('Lời chúc năm mới 2027');
     const body=encodeURIComponent('Tên người gửi: '+(sender.trim()||'Người chơi')+'\n\nLời chúc:\n'+message.trim()+'\n\nChúc mừng năm mới 2027!');
@@ -94,11 +101,31 @@ function App() {
   };
   const replay=()=>{setSent(false);setWish('');window.party?.reset();};
   return <main className={'stage phase-'+phase}>
-    <button className="sound" type="button" onClick={()=>{setMuted(!muted);window.party?.mute(!muted);}}
-      aria-label={muted?'Bật âm thanh':'Tắt âm thanh'} aria-pressed={muted}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/>
-        {muted?<path d="M16 9l6 6m0-6l-6 6"/>:<path d="M16 8a5 5 0 010 8M19 5a9 9 0 010 14"/>}</svg>
-    </button>
+    <div className="top-controls">
+      {!intro&&phase!=='scene-transition'&&<>
+        <button className="ctrl-btn" type="button" onClick={()=>window.party?.togglePause()}
+          aria-label={hud.paused?'Tiếp tục':'Tạm dừng'}>{hud.paused?'▶ Tiếp tục':'⏸ Tạm dừng'}</button>
+        {!['closing','end'].includes(phase)&&<button className="ctrl-btn" type="button"
+          onClick={()=>window.party?.nextStage()}>Cảnh sau →</button>}
+      </>}
+      {phase!=='loading'&&<div className="chapter-wrap">
+        <button className="ctrl-btn" type="button" aria-expanded={menuOpen}
+          onClick={()=>setMenuOpen(v=>!v)}>Sự kiện ▾</button>
+        {menuOpen&&<div className="chapter-menu" role="menu">
+          {CHAPTERS.map(([id,label])=><button key={id} type="button" role="menuitem"
+            className={hud.stageId===id?'active':''}
+            onClick={()=>{setMenuOpen(false);window.party?.setMode(mode);window.party?.setName(name);window.party?.setGraphics(graphics);window.party?.jumpTo(id);}}>
+            {label}</button>)}
+          {!intro&&<button type="button" role="menuitem" className="reset-item"
+            onClick={()=>{setMenuOpen(false);window.party?.reset();}}>↺ Về màn mở đầu</button>}
+        </div>}
+      </div>}
+      <button className="sound" type="button" onClick={()=>{setMuted(!muted);window.party?.mute(!muted);}}
+        aria-label={muted?'Bật âm thanh':'Tắt âm thanh'} aria-pressed={muted}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/>
+          {muted?<path d="M16 9l6 6m0-6l-6 6"/>:<path d="M16 8a5 5 0 010 8M19 5a9 9 0 010 14"/>}</svg>
+      </button>
+    </div>
     {intro&&<section className="intro" aria-label="Mở màn">
       <div className="heading"><div className="eyebrow"><i/> ĐẠI TIỆC ĐIỆN ẢNH 3D <i/></div><h1>Chào năm mới <strong>2027</strong></h1></div>
       <Portrait photo={photo}/>
@@ -158,7 +185,7 @@ function App() {
       </div>
       {hud.note&&<div className="game-note">{hud.note}</div>}
       {hud.celebrating&&<div className="game-win" role="status">✦ {phase==='wheel'?'Trúng lời chúc':phase==='race'?'Về đích':'Đạt mục tiêu'} ✦</div>}
-      <div className="game-hint">{phase==='wheel'&&hud.prize?'Kết quả · '+hud.prize:hints[phase]}</div>
+      <div className="game-hint">{phase==='wheel'&&hud.prize?'Kết quả · '+hud.prize+' (+'+(PRIZE_POINTS[PRIZES.indexOf(hud.prize)]||15)+' điểm)':hints[phase]}</div>
       {phase==='wheel'&&!hud.spinning&&!hud.prize&&<button className="spin-button" onClick={()=>window.party?.spin()}>Quay</button>}
     </section>}
     {phase==='awards'&&<section className="awards-ui"><div className="eyebrow"><i/> VINH DANH <i/></div>

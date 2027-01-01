@@ -23,6 +23,7 @@ export const LINES=[
 ];
 export const PRIZES=['An khang','Hát một câu','Bình an','Kể chuyện cười','Phát tài','Khen một người',
   'Sức khỏe','Múa một nhịp','May mắn','Nói một lời chúc','Gia đình ấm áp','Niềm vui'];
+export const PRIZE_POINTS=[30,15,25,15,50,15,25,15,40,15,35,20];
 const clamp=x=>Math.max(0,Math.min(1,x));
 const limit=x=>Math.max(-1,Math.min(1,x));
 export class FestivalState {
@@ -38,11 +39,13 @@ export class FestivalState {
   get rules(){return MODES[this.mode]||MODES.classic;}
   setMode(mode){if(Object.hasOwn(MODES,mode))this.mode=mode;}
   enter(id) {
-    this.id=id;this.t=0;this.note='';this.noteUntil=0;this.nextSpawn=0;this.items=[];this.basket=.5;
-    this.pigs=[];this.pigCombo=0;this.pigComboUntil=0;this.spin=null;this.prize='';this.burst=null;this.won=false;this.winUntil=0;this.keys.clear();
+    this.id=id;this.t=0;this.note='';this.noteUntil=0;this.nextSpawn=id==='catch'?.12:0;this.items=[];this.basket=.5;this.basketVel=0;
+    this.pigs=[];this.pigCombo=0;this.pigComboUntil=0;this.lastHitPigIndex=-1;this.lastHitAt=-10;
+    this.spin=null;this.prize='';this.burst=null;this.won=false;this.winUntil=0;this.keys.clear();
     if(id==='pigs')for(let i=0;i<9;i++)this.pigs.push({i,until:0,gold:false,up:false});
     if(id==='race')this.race={distance:0,lane:0,target:0,speed:0,gate:0,logs:new Set(),hits:0,
-      boost:0,slow:0,finished:false,finishTime:0,score:0};
+      boost:0,slow:0,finished:false,finishTime:0,score:0,lastGateAt:-10,lastLogAt:-10,
+      rivals:[{lane:-.72,dist:8,speed:21.4},{lane:.72,dist:4,speed:22.1}]};
     if(id==='awards'){this.total=this.catchScore+this.pigScore+this.raceScore+this.wheelScore;this.saveScore();}
   }
   saveScore() {
@@ -88,7 +91,7 @@ export class FestivalState {
   }
   hitPig(p) {
     if(!p?.up||p.until<=this.t)return;
-    p.up=false;this.lastHit=this.pigPos(p.i);
+    p.up=false;this.lastHit=this.pigPos(p.i);this.lastHitPigIndex=p.i;this.lastHitAt=this.t;
     this.pigCombo=this.t<=this.pigComboUntil?this.pigCombo+1:1;this.pigComboUntil=this.t+1.35;
     const mult=this.pigCombo>=5?3:this.pigCombo>=3?2:1,base=p.gold?50:10,points=base*mult;
     this.pigScore+=points;
@@ -104,7 +107,7 @@ export class FestivalState {
   startSpin() {
     if(this.id!=='wheel'||this.spin)return;
     const index=Math.floor(this.rand()*12),end=8*Math.PI+Math.PI/2-(index+.5)*Math.PI*2/12;
-    this.spin={start:this.t,end,angle:0,index,done:false};this.effect('spin');
+    this.spin={start:this.t,end,angle:0,index,done:false,lastPeg:-1,clapper:0};this.effect('spin');
   }
   addWish(text) {
     if(!['lanterns','end'].includes(this.id))return false;
@@ -123,19 +126,20 @@ export class FestivalState {
     while(r.gate<RACE_GATES.length&&r.distance>=RACE_GATES[r.gate].at) {
       const gate=RACE_GATES[r.gate++];
       if(Math.abs(r.lane-gate.lane)<.29) {
-        r.hits++;r.boost=1.6;r.score+=25;this.feedback('+25 · Qua cổng');
-        this.emitBurst('gold',.5+r.lane*.24,.57);this.effect('catch');
+        r.hits++;r.boost=1.6;r.score+=25;r.lastGateAt=this.t;this.feedback('+25 · Qua cổng vàng!');
+        this.emitBurst('gold',.5+r.lane*.24,.57);this.effect('boost');
       }else this.feedback('Lỡ cổng');
     }
     RACE_LOGS.forEach((v,i)=>{
       if(prev<v.at&&r.distance>=v.at&&!r.logs.has(i)) {
         r.logs.add(i);
         if(Math.abs(r.lane-v.lane)<.23) {
-          r.slow=1.5;r.boost=0;this.feedback('Va chướng ngại');
-          this.emitBurst('miss',.5+r.lane*.24,.57);this.effect('miss');
+          r.slow=1.5;r.boost=0;r.lastLogAt=this.t;this.feedback('Va khúc gỗ!');
+          this.emitBurst('miss',.5+r.lane*.24,.57);this.effect('splash');
         }
       }
     });
+    if(r.rivals)r.rivals.forEach((rv,idx)=>{rv.dist+=rv.speed*dt*(1+.08*Math.sin(this.t*1.2+idx*2));});
     if(!r.finished&&r.distance>=RACE_LENGTH) {
       r.finished=true;r.finishTime=this.t;r.score+=100;this.markWin();this.feedback('Về đích!');
     }
@@ -144,11 +148,15 @@ export class FestivalState {
   tick(dt) {
     this.t+=dt;
     if(this.id==='catch') {
+      const prevBasket=this.basket;
       const dir=(this.keys.has('ArrowRight')||this.keys.has('d')?1:0)-
         (this.keys.has('ArrowLeft')||this.keys.has('a')?1:0);
       this.basket=Math.max(this.basketHalf,Math.min(1-this.basketHalf,this.basket+dir*dt*.85));
+      this.basketVel=(this.basket-prevBasket)/Math.max(dt,1e-3);
       if(this.t>=this.nextSpawn&&this.t<this.duration-1) {
-        this.items.push({id:++this.serial,x:.07+this.rand()*.86,y:-.07,hazard:this.rand()<this.rules.hazard,
+        const isHazard=this.rand()<this.rules.hazard;
+        const kind=isHazard?'clock':this.rand()<.18?'coin':'envelope';
+        this.items.push({id:++this.serial,x:.07+this.rand()*.86,y:-.07,hazard:isHazard,kind,
           speed:(.19+this.rand()*.13+this.t/this.duration*.12)*this.rules.pace});
         this.nextSpawn=this.t+(.42-this.t/this.duration*.13)/this.rules.pace;
       }
@@ -159,8 +167,9 @@ export class FestivalState {
           if(v.hazard){this.combo=0;this.feedback('Tránh deadline!');this.emitBurst('miss',this.basket,.81);this.effect('miss');}
           else {
             this.combo++;const mult=this.combo>=5?5:this.combo>=3?3:this.combo>=2?2:1;
-            this.catchScore+=10*mult;this.feedback('+'+(10*mult)+(mult>1?' · Combo ×'+mult:''));
-            this.emitBurst('gold',this.basket,.81);this.effect('catch');this.checkWin();
+            const base=v.kind==='coin'?25:10,pts=base*mult;
+            this.catchScore+=pts;this.feedback((v.kind==='coin'?'✦ Tiền vàng +':'+')+pts+(mult>1?' · Combo ×'+mult:''));
+            this.emitBurst('gold',this.basket,.81);this.effect(v.kind==='coin'?'gold':'catch');this.checkWin();
           }
           this.items.splice(i,1);
         }else if(v.y>1.08){if(!v.hazard)this.combo=0;this.items.splice(i,1);}
@@ -169,13 +178,14 @@ export class FestivalState {
     if(this.id==='pigs') {
       if(this.t>this.pigComboUntil)this.pigCombo=0;
       for(const p of this.pigs)if(p.up&&p.until<=this.t)p.up=false;
+      const fever=this.t>this.duration-9;
       if(this.t>=this.nextSpawn&&this.t<this.duration-.5) {
         const free=this.pigs.filter(p=>!p.up);
         if(free.length) {
-          const p=free[Math.floor(this.rand()*free.length)];p.up=true;p.gold=this.rand()<.13;
+          const p=free[Math.floor(this.rand()*free.length)];p.up=true;p.gold=this.rand()<(fever?.32:.14);
           p.until=this.t+(1.25+this.rand()*.65)/this.rules.pace;p.born=this.t;
         }
-        this.nextSpawn=this.t+.48/this.rules.pace;
+        this.nextSpawn=this.t+(fever?.38:.48)/this.rules.pace;
       }
     }
     if(this.id==='race')this.tickRace(dt);
@@ -183,7 +193,10 @@ export class FestivalState {
       if(!this.spin&&this.t>=3)this.startSpin();
       if(this.spin&&!this.spin.done) {
         const p=clamp((this.t-this.spin.start)/5);this.spin.angle=this.spin.end*(1-Math.pow(1-p,4));
-        if(p>=1){this.spin.done=true;this.prize=PRIZES[this.spin.index];this.wheelScore=10;this.markWin();}
+        const peg=Math.floor(this.spin.angle/(Math.PI/6));
+        if(peg!==this.spin.lastPeg){this.spin.lastPeg=peg;this.spin.clapper=1;this.effect('tick');}
+        this.spin.clapper=Math.max(0,(this.spin.clapper||0)-dt*7);
+        if(p>=1){this.spin.done=true;this.prize=PRIZES[this.spin.index];this.wheelScore=PRIZE_POINTS[this.spin.index]||15;this.markWin();}
       }
     }
   }

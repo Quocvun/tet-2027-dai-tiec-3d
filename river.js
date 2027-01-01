@@ -266,18 +266,30 @@ export class River3D {
         }
       }
     }
-    // Tháp giữa bờ sông có các đường viền và vương miện phát sáng.
-    const tower=this.mesh(new R(5.5,21,4.8,3,.25),walls[3],0,9.5,-55);
+    // Tháp biểu tượng trung tâm nhiều tầng lấy cảm hứng từ Landmark 81 và Khuê Văn Các bên sông.
+    const tower=this.mesh(new R(5.6,17,4.9,3,.25),walls[3],0,7.5,-55);
     tower.castShadow=true;tower.receiveShadow=true;
-    for(let f=0;f<19;f++) {
+    for(const [tx,ty,tz,tw,th,td] of [[0,18.2,-55,4.1,5.2,3.6],[0,22.4,-55,2.6,4.0,2.4],[0,25.6,-55,1.4,3.2,1.4]]) {
+      const tier=this.mesh(new R(tw,th,td,2,.15),walls[0],tx,ty,tz);
+      tier.castShadow=true;tier.receiveShadow=true;
+      add(neon,tx,ty+th/2-.06,tz+td/2+.05,tw*.92,.07,.06,0x6ce0ff);
+    }
+    for(let f=0;f<16;f++) {
       const y=-.25+f*1.03;
-      add(trim,0,y-.4,-52.55,5.6,.08,.12,0x77746a);
-      for(let k=-3;k<=3;k++) add(windows,k*.7,y,-52.54,.43,.48,1,
+      add(trim,0,y-.4,-52.5,5.7,.08,.12,0x77746a);
+      for(let k=-3;k<=3;k++) add(windows,k*.7,y,-52.48,.43,.48,1,
         k%3===0?0x68d8ff:0xffcf76,0,1.5+this.rand()*3);
     }
-    this.mesh(new R(3.7,1.1,3.4,2,.2),steel,0,20.1,-55);
-    beam([0,20.6,-55],[0,25,-55],.09,0xc6a367);
-    add(lamps,0,24.9,-55,.3,.3,.3,0xff8054);
+    beam([0,27.2,-55],[0,31.5,-55],.075,0xd8b26f);
+    add(lamps,0,31.6,-55,.32,.32,.32,0xff7b4e);
+    if(this.space.models) {
+      this.space.models.attach(this.root,'khue-van-cac-pavilion',{
+        x:-21.5,y:-.98,z:-34,scale:4.6,ry:.22,resources:this.owned
+      });
+      this.space.models.attach(this.root,'one-pillar-pagoda',{
+        x:20.5,y:-.98,z:-34,scale:4.4,ry:-.26,resources:this.owned
+      });
+    }
     for(let x=-62;x<=62;x+=2.8) {
       beam([x,-.85,-32],[x,1.05,-32],.045,0x9b784d);
       add(lamps,x,1.12,-32,.23,.29,.23,0xffc36a);
@@ -485,10 +497,30 @@ export class River3D {
     for(let b=0;b<4;b++) {
       const boat=new T.Group();this.root.add(boat);
       boat.scale.set(1.24,1,1.16);
-      boat.add(new T.Mesh(hull,wood));
-      for(const rim of rims) boat.add(new T.Mesh(rim,this.goldMat));
-      const deck=new T.Mesh(this.own(new T.BoxGeometry(2.45,.08,.82)),this.trimMat);
-      deck.position.y=-.49;boat.add(deck);
+      if(this.space.models) {
+        this.space.models.attach(boat,'dragon-boat',{
+          x:0,y:-1.05,z:0,ry:Math.PI/2,scale:4.1,resources:this.owned,
+          fallback:(ph)=>{
+            ph.add(new T.Mesh(hull,wood));
+            for(const rim of rims) ph.add(new T.Mesh(rim,this.goldMat));
+            const dk=new T.Mesh(this.own(new T.BoxGeometry(2.45,.08,.82)),this.trimMat);
+            dk.position.y=-.49;ph.add(dk);
+          }
+        });
+        this.space.models.attach(boat,'red-paper-lantern',{
+          x:0,y:.62,z:0,scale:.72,emissive:0x7a1a08,emissiveIntensity:.45,resources:this.owned
+        });
+        for(const lx of [-1.2,1.2]) {
+          this.space.models.attach(boat,'white-lotus-flower',{
+            x:lx,y:-.55,z:.38,scale:.55,emissive:0x6e2040,emissiveIntensity:.45,resources:this.owned
+          });
+        }
+      } else {
+        boat.add(new T.Mesh(hull,wood));
+        for(const rim of rims) boat.add(new T.Mesh(rim,this.goldMat));
+        const deck=new T.Mesh(this.own(new T.BoxGeometry(2.45,.08,.82)),this.trimMat);
+        deck.position.y=-.49;boat.add(deck);
+      }
       const flowers=new T.InstancedMesh(sphere,petals,6*6);
       const dummy=new T.Object3D();let n=0;
       for(let f=0;f<6;f++) {
@@ -562,6 +594,7 @@ export class River3D {
     for(let i=0;i<7;i++){const p=new T.Sprite(trailMat);group.add(p);trail.push(p);}
     this.rockets.push({group,line,head,trail,start:e.start,rise:e.rise,x,y:e.y,z:e.z,event:e,
       dispose:()=>{g.dispose();mat.dispose();sm.dispose();trailMat.dispose();}});
+    this.audio.launch?.(x/25);
   }
   explode(e,x) {
     const T=this.T,n=[520,850,1250][this.space.quality],lags=4,count=n*lags;

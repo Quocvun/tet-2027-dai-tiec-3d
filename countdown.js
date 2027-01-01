@@ -74,6 +74,22 @@ export class Countdown3D {
       }
     }
     this.rings.add(new T.LineSegments(new T.BufferGeometry().setFromPoints(ringPoints),this.ringMaterial));
+    this.bezelMat=new T.MeshPhysicalMaterial({color:0xe3b154,metalness:.84,roughness:.22,clearcoat:.7,emissive:0x4a2404,emissiveIntensity:.35});
+    this.outerTorus=new T.Mesh(new T.TorusGeometry(1.16,.014,12,72),this.bezelMat);
+    this.innerTorus=new T.Mesh(new T.TorusGeometry(.94,.009,10,64),this.bezelMat);
+    this.rings.add(this.outerTorus,this.innerTorus);
+    const nodeGeo=new T.OctahedronGeometry(.032,0);
+    for(let k=0;k<12;k++) {
+      const a=k*Math.PI*2/12;
+      const node=new T.Mesh(nodeGeo,this.bezelMat);
+      node.position.set(Math.cos(a)*1.16,Math.sin(a)*1.16,0);
+      node.rotation.z=a;
+      this.rings.add(node);
+    }
+    this.shockMat=new T.MeshBasicMaterial({color:0xffdf8e,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide});
+    this.shockRing=new T.Mesh(new T.RingGeometry(.85,.92,48),this.shockMat);
+    this.shockRing.position.z=-.8;
+    this.root.add(this.shockRing);
     this.rings.position.z=-1.5;
     const petal=new T.Shape();
     petal.moveTo(0,0);petal.bezierCurveTo(-.12,.06,-.13,.22,0,.31);
@@ -185,8 +201,10 @@ export class Countdown3D {
     const height=2*Math.tan(camera.fov*Math.PI/360)*18;
     const width=height*camera.aspect;
     const scale=Math.min(width*.79/this.bounds.x,height*.36/this.bounds.y);
-    const enter=reduced?1:.88+.12*smooth(frame.age/.16);
-    this.number.scale.setScalar(scale*enter);
+    const enter=reduced?1:.84+.16*smooth(frame.age/.16);
+    const beatPunch=reduced?0:Math.sin(Math.min(1,frame.age/.25)*Math.PI)*.04;
+    this.number.scale.setScalar(scale*(enter+beatPunch));
+    this.number.rotation.y=reduced?0:Math.sin(elapsed*.7)*.05;
     const p=reduced?0:frame.progress;
     this.gold.opacity=1-smooth(p/.64);
     this.mesh.visible=this.gold.opacity>.015;
@@ -200,8 +218,14 @@ export class Countdown3D {
     }
     const r=Math.min(width*.43,height*(camera.aspect>1.1?.26:.35));
     this.rings.scale.setScalar(r);
-    this.rings.rotation.z=reduced?0:elapsed*(frame.final?.13:.045);
-    this.ringMaterial.opacity=frame.final?.68:.32;
+    this.rings.rotation.z=reduced?0:elapsed*(frame.final?.16:.055);
+    this.outerTorus.rotation.y=reduced?0:Math.sin(elapsed*.5)*.14;
+    this.innerTorus.rotation.x=reduced?0:Math.cos(elapsed*.42)*.14;
+    const shockP=reduced?1:clamp(frame.age/.55);
+    this.shockRing.visible=!reduced&&shockP<1;
+    this.shockRing.scale.setScalar(r*(.8+shockP*1.25));
+    this.shockMat.opacity=(1-shockP)*(frame.final?.55:.28);
+    this.ringMaterial.opacity=frame.final?.72:.34;
     this.petals.visible=!reduced;
     if(!reduced) {
       const radiusX=Math.min(width*.48,height*.58),radiusY=Math.min(height*.45,width*.34);
@@ -226,6 +250,7 @@ export class Countdown3D {
     this.space.scene.fog=this.previousFog;
     this.space.scene.environment=null;this.environment.dispose();
     this.rings.traverse(o=>o.geometry?.dispose());
+    this.shockRing.geometry.dispose();this.shockMat.dispose();this.bezelMat.dispose();
     this.ringMaterial.dispose();this.gold.dispose();this.foil.dispose();this.particleMaterial.dispose();
     this.petalGeometry.dispose();this.petalMaterial.dispose();this.petals.dispose();
   }

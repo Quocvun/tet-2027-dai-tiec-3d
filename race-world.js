@@ -86,7 +86,8 @@ export function buildRace(w) {
     const cap=w.cone(log,gold,side*.75,-.76,0,.16,.16,.025,12);cap.rotation.z=Math.PI/2;
   }
   for(const v of RACE_LOGS){const g=log.clone();w.root.add(g);logs.push({g,v});}
-  const boat=w.group(),hull=w.mat(0x843d25,{roughness:.3,metalness:.15});
+  const boat=w.group();
+  const hull=w.mat(0x843d25,{roughness:.3,metalness:.15});
   const verts=[],idx=[],rimL=[],rimR=[];
   for(let i=0;i<=32;i++) {
     const u=i/32,z=1.35-u*3.0,width=.55*Math.pow(Math.sin(Math.PI*u),.72)+.008;
@@ -96,10 +97,26 @@ export function buildRace(w) {
     rimL.push([-width,-.43+up,z]);rimR.push([width,-.43+up,z]);
   }
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));geo.setIndex(idx);geo.computeVertexNormals();
-  w.mesh(geo,hull,0,0,0,boat);
-  w.tube(boat,gold,rimL,.028);w.tube(boat,gold,rimR,.028);
-  w.box(boat,wood,0,-.61,-.1,.77,.10,1.95);
+  w.attachModel(boat,'dragon-boat',{
+    x:0,y:-1.02,z:-.05,scale:3.35,
+    fallback:(ph)=>{
+      w.mesh(geo,hull,0,0,0,ph);
+      w.tube(ph,gold,rimL,.028);w.tube(ph,gold,rimR,.028);
+      w.box(ph,wood,0,-.61,-.1,.77,.10,1.95);
+    }
+  });
+  w.attachModel(boat,'red-paper-lantern',{x:0,y:.38,z:.88,scale:.42,emissive:0xff5a1c,emissiveIntensity:1.25});
+  w.attachModel(boat,'white-lotus-flower',{x:0,y:-.34,z:.62,scale:.46});
   w.box(boat,red,0,-.37,.25,.55,.36,.85);
+  // 2 thuyền rồng đối thủ đua song song hai bên dòng sông & công trình văn hoá bên bờ.
+  w.attachModel(w.root,'khue-van-cac-pavilion',{x:-14.5,y:-.7,z:-36,scale:6.5,ry:.25});
+  w.attachModel(w.root,'one-pillar-pagoda',{x:14.5,y:-.7,z:-44,scale:6.2,ry:-.3});
+  const rivalBoats=[-1,1].map((side)=>{
+    const rb=w.group();
+    w.attachModel(rb,'dragon-boat',{x:0,y:-1.02,z:0,scale:3.2});
+    w.attachModel(rb,'red-paper-lantern',{x:0,y:.36,z:.82,scale:.4,emissive:0xff7028,emissiveIntensity:1.1});
+    return rb;
+  });
   for(let i=0;i<9;i++) {
     const x=Math.sin(i*2.4)*.28,z=-.95+(i/9)*1.5,y=-.18+(i%3)*.07;
     w.ball(boat,leaf,x,y-.09,z,.15,.06,.15);
@@ -205,6 +222,14 @@ export function buildRace(w) {
     }
     for(const {g,v} of logs){const z=travel-v.at;g.visible=z<13&&z>-95;g.position.set(v.lane*3.8,0,z);}
     for(const {b,d,side} of buoys){const z=travel-d;b.visible=z<14&&z>-95;b.position.set(side*5.4,0,z);}
+    if(r.rivals)r.rivals.forEach((rv,idx)=>{
+      const rb=rivalBoats[idx];
+      if(!rb)return;
+      const rz=travel-rv.dist;
+      rb.visible=rz<14&&rz>-95;
+      rb.position.set(rv.lane*3.8,m?Math.sin(t*3.2+idx)*.05:0,rz);
+      rb.rotation.x=m?Math.sin(t*2.6+idx)*.03:0;
+    });
     wakes.forEach((line,i)=>{
       const p=(i/6+(m?travel:0)*.028)%1,k=.55+p*3;
       line.position.set(x,-.97,.8+p*5.5);line.scale.set(k,1,1+p*1.6);
@@ -214,6 +239,7 @@ export function buildRace(w) {
       const p=(a+(m?t:0)*(.7+c*.5))%1;
       pos.setXYZ(i,x+(b-.5)*p*3,-.88+Math.sin(p*Math.PI)*c*.4,.8+p*3);
     });pos.needsUpdate=true;
-    w.camera(x*.58,3.8,8.1,x*.52,.15,-10,53);
+    const shakeX=m&&impact>0?Math.sin(t*52)*.14*impact:0;
+    w.camera(x*.58+shakeX,3.8,8.1,x*.52,.15,-10,53+boost*6.5);
   };
 }

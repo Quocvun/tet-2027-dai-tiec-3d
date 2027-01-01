@@ -243,6 +243,28 @@ export function buildAvenue(w) {
     w.mesh(new T.PlaneGeometry(2.55,.72),w.basic(0xffffff,{map:texture,side:T.DoubleSide}),0,3.36,z+.1,group);
     arches.push(group);
   }
+  // Điểm nhấn văn hoá & tiểu cảnh Tết dọc Đường Hoa Xuân: Khuê Văn Các, Chùa Một Cột, Cầu gỗ, Bánh chưng & Dưa hấu.
+  w.attachModel(w.root,'khue-van-cac-pavilion',{x:0,y:-.28,z:-48,scale:9.2});
+  w.attachModel(w.root,'one-pillar-pagoda',{x:10.5,y:-.3,z:-24,scale:6.2,ry:-.4});
+  const banhLeaf=w.mat(0x2c6b32,{roughness:.58}),tieMat=w.mat(0xe7d493,{roughness:.52});
+  const melonMat=w.own(new T.MeshPhysicalMaterial({color:0x2d6e36,roughness:.24,clearcoat:.75}));
+  const stonePed=w.mat(0x746353,{roughness:.7});
+  const realLanterns=[];
+  for(let idx=0;idx<4;idx++) {
+    const side=idx%2?1:-1,pz=5-idx*11,px=side*3.35;
+    w.box(w.root,stonePed,px,-.05,pz,1.05,.4,1.05);
+    w.box(w.root,gold,px,.17,pz,1.12,.06,1.12);
+    // Bánh chưng xanh buộc lạt vàng.
+    w.box(w.root,banhLeaf,px-.16,.34,pz,.48,.22,.48);
+    w.box(w.root,tieMat,px-.16,.34,pz,.50,.235,.045);
+    w.box(w.root,tieMat,px-.16,.34,pz,.045,.235,.50);
+    // Dưa hấu Tết.
+    w.ball(w.root,melonMat,px+.22,.36,pz,.18,.21,.18);
+    w.attachModel(w.root,'cherry-blossom-bonsai',{x:side*3.4,y:-.25,z:pz-4.5,scale:1.45,ry:-side*.5});
+    w.attachModel(w.root,'potted-lucky-bamboo',{x:-side*3.4,y:-.25,z:pz-4.5,scale:1.2});
+    const rl=w.attachModel(w.root,'red-paper-lantern',{x:side*2.65,y:3.1,z:pz-2,scale:.62,emissive:0xff581c,emissiveIntensity:1.1});
+    if(rl)realLanterns.push({rl,phase:idx*1.3});
+  }
   const fog=driftingMist(w,Array.from({length:18},(_,i)=>[(i%2?1:-1)*(4.5+w.rand()*2.5),.35+w.rand()*.5,12-i*3,5,.9]));
   const fallCount=w.space.quality===0?130:260,flakes=[];
   for(let i=0;i<fallCount;i++)flakes.push({x:(w.rand()-.5)*10,y:w.rand()*7,z:8-w.rand()*54,
@@ -255,6 +277,8 @@ export function buildAvenue(w) {
     const pond=w.mesh(new T.CircleGeometry(1.9,40),w.mat(0x4a6671,{metalness:.5,roughness:.22}),side*7.8,-.285,-15.5-side);
     pond.rotation.x=-Math.PI/2;pond.scale.set(1.5,.88,1);
     w.ring(w.root,w.mat(0x79764b),side*7.8,-.277,-15.5-side,1.96,.07,true);
+    w.attachModel(w.root,'wooden-garden-bridge',{x:side*7.8,y:-.3,z:-15.5-side,scale:3.2,ry:side*.25});
+    w.attachModel(w.root,'white-lotus-flower',{x:side*7.4,y:-.26,z:-14.5-side,scale:.95});
     for(let i=0;i<3;i++) {
       const x=side*7.8+(i-1)*.5,z=-15.7-side+(i%2)*.2,flower=w.group();
       flower.position.set(x,-.255,z);
@@ -303,6 +327,7 @@ export function buildAvenue(w) {
     });streams.instanceMatrix.needsUpdate=true;
     clusterLights.forEach((l,i)=>{l.intensity=(.82+.18*Math.sin(tm*2.6+i*1.2))*(w.space.quality===0?2.8:5.4);});
     arches.forEach((a,i)=>{a.rotation.z=reduced?0:Math.sin(tm*.32+i*.41)*.008;});
+    realLanterns.forEach(l=>{l.rl.rotation.z=reduced?0:Math.sin(tm*1.5+l.phase)*.07;});
     // The wind shader sways every instanced leaf and blossom on the GPU.
     const progress=reduced?.4:smooth(t/20),z=18-progress*44;
     w.camera(Math.sin(progress*5)*.42,1.72+Math.sin(progress*2)*.07,z,0,1.5,z-8.3,51);

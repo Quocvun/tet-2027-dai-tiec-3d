@@ -58,7 +58,7 @@ class AmbientAudio {
   constructor(){
     this.muted=false; this.step=0; this.enabled=false; this.mood='intro';
     this.track=document.getElementById('theme-song')||new Audio('./assets/tet-dong-day.mp3');
-    this.track.loop=true; this.track.preload='auto'; this.track.volume=.58;
+    this.track.loop=true; this.track.preload='auto'; this.track.volume=.46;
     Promise.resolve(this.track.play()).catch(()=>{this.autoplayBlocked=true;});
   }
   async start() {
@@ -123,36 +123,84 @@ class AmbientAudio {
   }
   effect(kind) {
     if(!this.ctx||this.ctx.state!=='running'||!this.enabled)return;
-    const t=this.ctx.currentTime+.02;
-    const notes={catch:[660,880],miss:[220,165],pig:[440,660],spin:[330,440,550],win:[523,659,784],wish:[523,784,1046]};
-    (notes[kind]||[440]).forEach((f,i)=>this.note(f,t+i*.065,.32,.055,'sine'));
+    const t=this.ctx.currentTime+.015;
+    if(kind==='tick') {
+      this.note(1220,t,.038,.065,'triangle');
+      return;
+    }
+    if(kind==='pig') {
+      this.note(135,t,.14,.16,'sine');
+      [880,1174.66].forEach((f,i)=>this.note(f,t+i*.03,.2,.055,'triangle'));
+      return;
+    }
+    if(kind==='splash') {
+      this.noiseBurst(t,.28,.09,900,260,0);
+      this.note(140,t,.18,.08,'sine');
+      return;
+    }
+    const notes={
+      catch:[659.25,880,1046.5],
+      gold:[783.99,987.77,1174.66,1567.98],
+      miss:[220,164.81,130.81],
+      spin:[329.63,440,587.33],
+      boost:[523.25,659.25,783.99,1046.5],
+      win:[523.25,659.25,783.99,1046.5,1318.51],
+      wish:[523.25,783.99,1046.5,1318.51]
+    };
+    (notes[kind]||[440]).forEach((f,i)=>this.note(f,t+i*.055,.34,kind==='win'||kind==='gold'?.075:.055,'sine'));
   }
   setMood(mood) {
     this.mood=mood;
   }
-  firework(distance,pan=0) {
-    if(!this.ctx||!this.enabled||this.ctx.state!=='running') return;
-    const c=this.ctx,t=c.currentTime+Math.min(.45,distance/343);
-    if(!this.noise) {
-      this.noise=c.createBuffer(1,Math.ceil(c.sampleRate*2),c.sampleRate);
+  ensureNoise() {
+    if(!this.noise&&this.ctx) {
+      this.noise=this.ctx.createBuffer(1,Math.ceil(this.ctx.sampleRate*2),this.ctx.sampleRate);
       const data=this.noise.getChannelData(0);
       for(let i=0;i<data.length;i++) data[i]=Math.random()*2-1;
     }
+  }
+  noiseBurst(t,dur,amp,fStart,fEnd,pan=0) {
+    if(!this.ctx||!this.enabled||this.ctx.state!=='running') return;
+    this.ensureNoise();
+    const c=this.ctx,source=c.createBufferSource(),filter=c.createBiquadFilter(),gain=c.createGain();
+    source.buffer=this.noise;filter.type='bandpass';filter.Q.value=1.1;
+    filter.frequency.setValueAtTime(fStart,t);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(60,fEnd),t+dur);
+    gain.gain.setValueAtTime(.0001,t);
+    gain.gain.exponentialRampToValueAtTime(amp,t+.015);
+    gain.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    const stereo=c.createStereoPanner?c.createStereoPanner():null;
+    source.connect(filter);filter.connect(gain);
+    if(stereo){stereo.pan.value=Math.max(-.8,Math.min(.8,pan));gain.connect(stereo);stereo.connect(this.master);}
+    else gain.connect(this.master);
+    gain.connect(this.reverb);
+    source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();stereo?.disconnect();};
+    source.start(t);source.stop(t+dur+.05);
+  }
+  launch(pan=0) {
+    if(!this.ctx||!this.enabled||this.ctx.state!=='running') return;
+    this.noiseBurst(this.ctx.currentTime+.01,.42,.042,420,1650,pan);
+  }
+  firework(distance,pan=0) {
+    if(!this.ctx||!this.enabled||this.ctx.state!=='running') return;
+    const c=this.ctx,t=c.currentTime+Math.min(.45,distance/343);
+    this.ensureNoise();
     const source=c.createBufferSource(),filter=c.createBiquadFilter(),gain=c.createGain();
     source.buffer=this.noise;filter.type='lowpass';
-    filter.frequency.setValueAtTime(1350,t);
-    filter.frequency.exponentialRampToValueAtTime(145,t+1.15);
+    filter.frequency.setValueAtTime(1450,t);
+    filter.frequency.exponentialRampToValueAtTime(135,t+1.2);
     gain.gain.setValueAtTime(.0001,t);
-    gain.gain.exponentialRampToValueAtTime(.21,t+.018);
-    gain.gain.exponentialRampToValueAtTime(.0001,t+1.35);
+    gain.gain.exponentialRampToValueAtTime(.22,t+.018);
+    gain.gain.exponentialRampToValueAtTime(.0001,t+1.4);
     const stereo=c.createStereoPanner?c.createStereoPanner():null;
     source.connect(filter);filter.connect(gain);
     if(stereo) {stereo.pan.value=Math.max(-.8,Math.min(.8,pan));gain.connect(stereo);stereo.connect(this.master);}
     else gain.connect(this.master);
     gain.connect(this.reverb);
     source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();stereo?.disconnect();};
-    source.start(t);source.stop(t+1.4);
-    this.note(75,t,.55,.2,'sine');
+    source.start(t);source.stop(t+1.45);
+    this.note(72,t,.58,.22,'sine');
+    for(let k=0;k<3;k++) this.noiseBurst(t+.22+k*.13,.09,.035,2800,1400,pan+(k-1)*.18);
   }
   pause() {
     this.enabled=false;
@@ -281,7 +329,7 @@ class SpaceScene {
         this.bokehPass=new bokeh.BokehPass(this.scene,this.camera,{focus:8,aperture:.00022,maxblur:.0035});
         this.bokehPass.enabled=false;this.composer.addPass(this.bokehPass);
       }
-      this.bloomPass=new UnrealBloomPass(new T.Vector2(innerWidth,innerHeight),.25,.38,1.25);
+      this.bloomPass=new UnrealBloomPass(new T.Vector2(innerWidth,innerHeight),.28,.42,1.02);
       this.composer.addPass(this.bloomPass);
       this.outputPass=new OutputPass(); this.composer.addPass(this.outputPass);
       this.resize();

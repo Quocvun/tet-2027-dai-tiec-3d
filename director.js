@@ -3,21 +3,24 @@ import {loadRiver,River3D,RiverCanvas,RIVER_DURATION} from './river.js';
 import {FestivalState,STAGES} from './festival-state.js';
 import {FestivalWorld} from './festival-world.js';
 import {FestivalFlat} from './festival-flat.js';
+import {ModelBank} from './model-loader.js';
 const clamp=x=>Math.max(0,Math.min(1,x));
 const smooth=x=>{x=clamp(x);return x*x*(3-2*x);};
 const wipes=['cloud','petals','light','portal','book'];
+const ORDER=['countdown','river',...STAGES.map(s=>s[0])];
 export class FestivalDirector {
   constructor({SpaceScene,CanvasScene,AmbientAudio,nebula,status,reduced,replaceCanvas,onLost}) {
     Object.assign(this,{SpaceScene,CanvasScene,nebula,status,reduced,replaceCanvas,onLost});
     this.audio=new AmbientAudio();this.state=new FestivalState(k=>this.audio.effect(k));
     this.phase='loading';this.id='intro';this.elapsed=0;this.time=0;this.last=0;
-    this.look={x:0,y:0};this.lastHud='';this.lastDigit='';this.wipeIndex=0;this.wishHold=false;
+    this.look={x:0,y:0};this.lastHud='';this.lastDigit='';this.wipeIndex=0;this.wishHold=false;this.paused=false;
   }
   async init() {
     const bg=this.nebula();this.bg=bg;
     try {
       const T=await Promise.race([import('three'),new Promise((_,r)=>setTimeout(()=>r(Error('timeout')),8000))]);
       this.T=T;this.scene=new this.SpaceScene(T,bg);this.scene.init();this.scene.bloom();
+      this.models=new ModelBank(T);this.scene.models=this.models;this.models.preloadBackground(3);
       this.onLost(()=>this.fallback());
       await Promise.all([
         Promise.race([loadCountdown(),new Promise((_,r)=>setTimeout(()=>r(Error('timeout')),8000))])
@@ -97,28 +100,31 @@ export class FestivalDirector {
     window.partyWipe=this.transitioning.kind;this.status('scene-transition');
   }
   publishHud() {
-    const hud=this.state.hud(),key=JSON.stringify(hud);
+    const hud={...this.state.hud(),stageId:this.id,elapsed:this.elapsed,paused:this.paused};
+    const key=JSON.stringify(hud);
     if(key===this.lastHud)return;
     this.lastHud=key;window.partyHud=hud;dispatchEvent(new Event('party-hud'));
   }
   frame(ms) {
     const raw=this.last?(ms-this.last)/1000:0;this.last=ms;
     if(!document.hidden) {
-      const dt=Math.min(Math.max(raw,0),.15);this.time+=dt;
+      const dt=this.paused?0:Math.min(Math.max(raw,0),.15);this.time+=dt;
       const wishHold=this.id==='lanterns'&&this.wishHold;
       const tr=this.transitioning;
       if(tr) {
-        tr.t+=dt;const p=clamp(tr.t/1.35),cover=smooth(p<.5?p*2:(1-p)*2),css=document.documentElement.style;
+        const tdt=Math.min(Math.max(raw,0),.35);
+        tr.t+=tdt;const p=clamp(tr.t/.95),cover=smooth(p<.5?p*2:(1-p)*2),css=document.documentElement.style;
         css.setProperty('--wipe-cover',String(cover));css.setProperty('--iris-radius',(cover*83)+'vmax');
         css.setProperty('--iris-strength',String(cover));css.setProperty('--iris-angle',((p-.5)*80)+'deg');
         css.setProperty('--wipe-progress',String(p));
         if(p>=.5&&!tr.switched){tr.switched=true;this.switchTo(tr.to);}
         if(p>=1) {
+          css.setProperty('--wipe-cover','0');css.setProperty('--iris-strength','0');
           this.transitioning=null;this.phase='playing';
           this.status(this.id==='countdown'?'countdown':this.id);
         }
       } else if(this.phase==='playing') {
-        if(!wishHold)this.elapsed+=dt;
+        if(!wishHold&&!this.paused)this.elapsed+=dt;
         if(this.id==='countdown') {
           const f=countdownFrame(this.elapsed);
           if(f.text!==this.lastDigit) {
@@ -128,7 +134,8 @@ export class FestivalDirector {
         } else if(this.id==='river') {
           if(this.elapsed>=RIVER_DURATION)this.transition('mc');
         } else if(this.id!=='intro'&&!wishHold) {
-          this.state.tick(dt);this.publishHud();
+          if(!this.paused)this.state.tick(dt);
+          this.publishHud();
           const i=STAGES.findIndex(s=>s[0]===this.id);
           if(i>=0&&i<STAGES.length-1&&this.state.t>=STAGES[i][1])this.transition(STAGES[i+1][0]);
         }
@@ -149,12 +156,26 @@ export class FestivalDirector {
     }
     this.raf=requestAnimationFrame(t=>this.frame(t));
   }
-  start() {
-    if(this.phase==='ready') {this.state.reset();this.phase='playing';this.audio.start();this.transition('countdown');}
+  start(stageId='countdown') {
+    if(this.phase==='ready') {this.paused=false;this.state.reset();this.phase='playing';this.audio.start();this.transition(ORDER.includes(stageId)?stageId:'countdown');}
+  }
+  jumpTo(stageId) {
+    if(this.transitioning||!ORDER.includes(stageId))return;
+    if(this.phase==='ready'){this.start(stageId);return;}
+    this.paused=false;this.wishHold=false;this.transition(stageId);
+  }
+  nextStage() {
+    if(this.transitioning)return;
+    const idx=ORDER.indexOf(this.id);
+    if(idx>=0&&idx<ORDER.length-1)this.jumpTo(ORDER[idx+1]);
+  }
+  togglePause() {
+    if(this.phase!=='playing')return;
+    this.paused=!this.paused;this.publishHud();
   }
   reset() {
-    if(this.id!=='end'||this.transitioning)return;
-    this.clear();this.world=null;this.id='intro';this.phase='ready';this.elapsed=0;this.state.reset();
+    if(this.transitioning)return;
+    this.clear();this.world?.dispose?.();this.world=null;this.id='intro';this.phase='ready';this.elapsed=0;this.paused=false;this.state.reset();
     this.audio.setMood('intro');this.status('ready');
   }
   spin(){if(!this.transitioning){this.state.startSpin();this.publishHud();}}
