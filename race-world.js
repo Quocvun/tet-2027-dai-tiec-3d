@@ -2,13 +2,60 @@ import {RACE_GATES,RACE_LOGS,RACE_LENGTH} from './festival-state.js';
 import {driftingMist} from './festival-effects.js';
 import {riverWave} from './river.js';
 const TAU=Math.PI*2;
+const raceWaterShader={
+  name:'RaceRiverReflection',
+  uniforms:{tDiffuse:{value:null},color:{value:null},textureMatrix:{value:null},uTime:{value:0},uTravel:{value:0}},
+  vertexShader:[
+    'uniform mat4 textureMatrix; uniform float uTime,uTravel;',
+    'varying vec4 vReflect; varying vec3 vWorld; varying float vCrest;',
+    'void main(){',
+    'vec3 p=position;',
+    'vec4 wp=modelMatrix*vec4(p,1.0);',
+    'float zFlow=wp.z-uTravel;',
+    'float w1=sin(zFlow*.24+uTime*2.6+wp.x*.18)*.15;',
+    'float w2=cos(zFlow*.48+uTime*3.4-wp.x*.25)*.08;',
+    'float w3=sin(wp.x*.52-uTime*1.8+zFlow*.15)*.05;',
+    'float h=w1+w2+w3;',
+    'p.z+=h; vCrest=h;',
+    'vReflect=textureMatrix*vec4(p,1.0);',
+    'vWorld=(modelMatrix*vec4(p,1.0)).xyz;',
+    'gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);',
+    '}'
+  ].join('\n'),
+  fragmentShader:[
+    'uniform sampler2D tDiffuse; uniform vec3 color; uniform float uTime,uTravel;',
+    'varying vec4 vReflect; varying vec3 vWorld; varying float vCrest;',
+    'void main(){',
+    'vec2 p=vWorld.xz; float t=uTime;',
+    'float zFlow=p.y-uTravel;',
+    'float a=sin(p.x*1.8+zFlow*2.4+t*3.2);',
+    'float b=sin(p.x*4.1-zFlow*3.1+t*2.8);',
+    'float c=sin(zFlow*.65+t*2.2+p.x*.9);',
+    'float dist=length(cameraPosition-vWorld);',
+    'vec2 uv=vReflect.xy/vReflect.w;',
+    'float fade=clamp(24.0/dist,.18,1.0);',
+    'uv+=vec2(a*.0028+b*.0018,c*.0048+a*.0025)*fade;',
+    'float valid=smoothstep(0.0,.035,uv.x)*smoothstep(0.0,.035,1.0-uv.x)*smoothstep(0.0,.035,uv.y)*smoothstep(0.0,.035,1.0-uv.y);',
+    'vec3 reflection=texture2D(tDiffuse,clamp(uv,.001,.999)).rgb;',
+    'vec3 viewDir=normalize(cameraPosition-vWorld);',
+    'float fres=pow(1.0-clamp(viewDir.y,0.0,1.0),1.85);',
+    'vec3 deep=vec3(.018,.082,.115)*(1.0+.24*c+vCrest*1.8);',
+    'float shoreFoam=smoothstep(8.2,10.0,abs(p.x))*(.25+.18*sin(zFlow*1.9+t*3.0));',
+    'float crestFoam=smoothstep(.10,.21,vCrest)*.14;',
+    'float glint=pow(max(0.0,a*.4+b*.3+c*.3),8.0)*.04;',
+    'gl_FragColor=vec4(mix(deep,reflection,(.38+.52*fres)*valid)+vec3(.78,.92,.96)*(shoreFoam+crestFoam)+vec3(1.0,.82,.45)*glint,1.0);',
+    '#include <tonemapping_fragment>',
+    '#include <colorspace_fragment>',
+    '}'
+  ].join('\n')
+};
 export function buildRace(w) {
   const T=w.T,gold=w.mat(0xeab65e,{metalness:.68,roughness:.22});
   const red=w.mat(0xb62730,{roughness:.35}),wood=w.mat(0x754027,{roughness:.57});
   const leaf=w.mat(0x426e45),pink=w.mat(0xf09bb1,{emissive:0x381018});
   const glow=w.mat(0xffbf66,{emissive:0xff8a29,emissiveIntensity:1.5});
   const water=w.mesh(new T.PlaneGeometry(220,220),w.mat(0x23495a,{metalness:.55,roughness:.27}),0,-1,-42);
-  water.rotation.x=-Math.PI/2;w.reflectWater(-.985,-42);
+  water.rotation.x=-Math.PI/2;w.reflectWater(-.985,-42,raceWaterShader);
   w.mesh(new T.SphereGeometry(2.5,32,18),w.basic(0xffd69a),-7,5,-60);
   for(let layer=0;layer<2;layer++) {
     const geo=w.own(new T.PlaneGeometry(90,18,72,8)),p=geo.attributes.position;
@@ -216,7 +263,10 @@ export function buildRace(w) {
       temp.position.set(sx,-.975,((sz+travel+100)%114)-100);
       temp.rotation.set(-Math.PI/2,0,0);temp.scale.set(1,k,1);temp.updateMatrix();streak.setMatrixAt(i,temp.matrix);
     });streak.instanceMatrix.needsUpdate=true;
-    if(w.reflect)w.reflect.material.uniforms.uTime.value=m?t:0;
+    if(w.reflect){
+      w.reflect.material.uniforms.uTime.value=m?t:0;
+      if(w.reflect.material.uniforms.uTravel)w.reflect.material.uniforms.uTravel.value=travel;
+    }
     const wt=m?t:0;
     const wy=riverWave(x,travel,wt),wyF=riverWave(x,travel+1.1,wt),wyR=riverWave(x+.9,travel,wt);
     const wavePitch=Math.atan2(wy-wyF,1.1),waveRoll=Math.atan2(wy-wyR,.9);

@@ -29,7 +29,7 @@ function eventsFor(rand) {
     const side=i%2?1:-1,x=i%5===0?(rand()-.5)*16:side*(6+rand()*16);
     return {start,rise:.72+rand()*.32,x,y:14.2+rand()*7.2,z:-24-rand()*11,
       kind:i%6,tint:palette[i%palette.length],coreTint:palette[(i+3)%palette.length],
-      tilt:(rand()-.5)*1.2,scale:1.28+rand()*.52};
+      tilt:(rand()-.5)*1.2,scale:1.45+rand()*.65};
   });
 }
 
@@ -188,6 +188,8 @@ export class River3D {
         'float drag=mix(uKind==3.0?0.30:0.46,1.45,aKind);',
         'float travel=(1.0-exp(-drag*t))/drag;',
         'vec3 q=position*travel*uSpread;',
+        'float crackBurst=aKind*step(.42,t)*(t-.42)*4.6;',
+        'q+=normalize(position+vec3(.001))*crackBurst*uSpread;',
         'float grav=mix(uKind==3.0?5.8:4.2,1.2,aKind);',
         'q.y-=grav*t*t*(.55+.35*step(1.5,uKind));',
         'q.xz+=uWind*t*t*(.55+.45*aSeed);',
@@ -196,8 +198,8 @@ export class River3D {
         'vec4 mv=modelViewMatrix*vec4(q,1.0);',
         'gl_Position=projectionMatrix*mv;',
         'float bloom=1.0-exp(-t*12.0);',
-        'float sz=(2.8+4.2*aSeed)*mix(1.0,.32,p)*bloom*(1.0-aLag*1.2);',
-        'gl_PointSize=clamp(sz*uRatio*96.0/max(10.0,-mv.z),1.5,22.0);',
+        'float sz=(3.1+4.6*aSeed)*mix(1.0,.32,p)*bloom*(1.0-aLag*1.1);',
+        'gl_PointSize=clamp(sz*uRatio*104.0/max(10.0,-mv.z),1.8,24.0);',
         'float strobe=.35+.65*abs(sin(t*46.0+aSeed*160.0));',
         'float flicker=mix(0.72+0.28*sin(t*22.0+aSeed*91.0),strobe,aKind);',
         'vAlpha=step(aLag,uAge)*(1.0-smoothstep(.35,1.0,p))*flicker*(1.0-aLag*1.2)*0.82;',
@@ -729,7 +731,7 @@ export class River3D {
     this.audio.launch?.(x/25);
   }
   explode(e,x) {
-    const T=this.T,n=[1100,1900,2800][this.space.quality],lags=6,count=n*lags;
+    const T=this.T,n=[1100,1900,2600][this.space.quality],lags=7,count=n*lags;
     const vel=new Float32Array(count*3),seed=new Float32Array(count),lag=new Float32Array(count),
       layer=new Float32Array(count),crack=new Float32Array(count);
     const qEuler=new T.Euler(e.tilt||0,(this.rand()-.5)*.8,0);
@@ -766,11 +768,11 @@ export class River3D {
       if(!isCrack&&this.rand()<.1)isCrack=1;
       // Lớp vỏ trong cháy chậm hơn một nhịp -> pháo nổ hai tầng như ngoài đời.
       const delay=isInner?.32+this.rand()*.12:0;
-      const baseSpeed=(e.kind===3?16.5:22.5)*(e.scale||1.28)*(isInner?.58:1);
+      const baseSpeed=(e.kind===3?19.5:27.5)*(e.scale||1.45)*(isInner?.58:1);
       const speed=baseSpeed*(.76+this.rand()*.38),s=this.rand();
       for(let j=0;j<lags;j++) {
         const k=i*lags+j;vel.set([vx*speed,vy*speed,vz*speed],k*3);
-        seed[k]=s;lag[k]=j*.042+delay;layer[k]=isInner;crack[k]=isCrack;
+        seed[k]=s;lag[k]=j*.038+delay;layer[k]=isInner;crack[k]=isCrack;
       }
     }
     const geo=new T.BufferGeometry();
@@ -799,12 +801,12 @@ export class River3D {
       blending:T.AdditiveBlending,depthWrite:false});
     const flash=new T.Sprite(flashMat);flash.position.set(x,e.y,e.z);this.root.add(flash);
     this.flashes.push({object:flash,start:e.start+e.rise,dispose:()=>flashMat.dispose()});
-    for(let j=0;j<(this.space.quality>0?14:5);j++) {
-      const tint=new T.Color(0x9b8399).lerp(new T.Color(e.tint),.24);
-      const sm=new T.SpriteMaterial({map:this.smokeMap,color:tint,rotation:this.rand()*TAU,transparent:true,opacity:.20,depthWrite:false});
-      const puff=new T.Sprite(sm);puff.position.set(x+(this.rand()-.5)*11,e.y+(this.rand()-.5)*6,e.z-1);
+    for(let j=0;j<(this.space.quality>0?20:7);j++) {
+      const tint=new T.Color(0x9b8399).lerp(new T.Color(e.tint),.28);
+      const sm=new T.SpriteMaterial({map:this.smokeMap,color:tint,rotation:this.rand()*TAU,transparent:true,opacity:.24,depthWrite:false});
+      const puff=new T.Sprite(sm);puff.position.set(x+(this.rand()-.5)*13,e.y+(this.rand()-.5)*7,e.z-1);
       this.root.add(puff);this.smoke.push({object:puff,start:e.start+e.rise,
-        dx:.35+(this.rand()-.5)*.4,dy:.12+this.rand()*.14,phase:this.rand()*TAU,dispose:()=>sm.dispose()});
+        dx:.38+(this.rand()-.5)*.45,dy:.15+this.rand()*.16,phase:this.rand()*TAU,dispose:()=>sm.dispose()});
     }
     this.audio.firework(Math.hypot(x,e.y-4,e.z-22),x/25);
     const light=this.burstLights[this.lightIndex++%this.burstLights.length];

@@ -285,6 +285,7 @@ export class FestivalWorld {
     const eyes=[],ears=[];
     for(const s of [-1,1]) {
       this.ball(head,cream,s*.37,-.17,.35,.15,.11,.12);
+      this.ball(head,this.mat(0xf28d96,{roughness:.6}),s*.34,-.09,.44,.085,.055,.04);
       this.tube(head,hoof,[[s*.16,.26,.42],[s*.28,.31,.43],[s*.39,.25,.38]],.022);
       const eye=this.group(head);eye.position.set(s*.28,.08,.42);eyes.push(eye);
       this.ball(eye,whiteEye,0,0,0,.115,.135,.085);
@@ -421,11 +422,11 @@ export class FestivalWorld {
     this.ball(flower,this.mat(0xf3bf41),0,.39,0,.12,.11,.12);
     return flower;
   }
-  reflectWater(y,z) {
+  reflectWater(y,z,shader=waterShader) {
     const T=this.T,size=this.space.quality>1?384:256;
     try {
       this.reflect=new this.assets.Reflector(this.own(new T.PlaneGeometry(140,140,64,64)),{
-        textureWidth:size,textureHeight:size,multisample:0,clipBias:.002,shader:waterShader
+        textureWidth:size,textureHeight:size,multisample:0,clipBias:.002,shader
       });
       this.reflect.rotation.x=-Math.PI/2;this.reflect.position.set(0,y,z);this.root.add(this.reflect);
       const reflect=this.reflect.onBeforeRender.bind(this.reflect);let frame=0;
@@ -1069,38 +1070,39 @@ export class FestivalWorld {
       b.castShadow=false;b.receiveShadow=false;beams.push({g,side});
     }
     const mist=driftingMist(this,[[-3.7,.45,-.7,2.8,1.2],[3.7,.45,-.7,2.8,1.2]]);
-    // Hai giàn pháo hoa 3D bắn liên tục lên bầu trời sau bục trao giải.
+    // Hai giàn pháo hoa 3D bắn liên tục lên bầu trời sau bục trao giải (có vòng xung kích & khói).
     const fwShader=this.own(new T.ShaderMaterial({
-      uniforms:{uAge:{value:0},uLife:{value:2.6},uColor:{value:new T.Color(0xffcf60)},uCore:{value:new T.Color(0xfff0c0)},uPixel:{value:1}},
+      uniforms:{uAge:{value:0},uLife:{value:2.8},uColor:{value:new T.Color(0xffcf60)},uCore:{value:new T.Color(0xfff0c0)},uPixel:{value:1}},
       transparent:true,depthWrite:false,blending:T.AdditiveBlending,
       vertexShader:[
         'attribute float aSeed,aLag,aInner;uniform float uAge,uLife,uPixel;varying float vAlpha,vInner,vSeed;',
         'void main(){float t=max(0.0,uAge-aLag);float life=uLife*(.76+.28*aSeed);float p=clamp(t/life,0.0,1.0);',
-        'float travel=(1.0-exp(-.6*t))/.6;vec3 q=position*travel;q.y-=2.8*t*t;',
+        'float travel=(1.0-exp(-.58*t))/.58;vec3 q=position*travel;q.y-=2.9*t*t;',
         'vec4 mv=modelViewMatrix*vec4(q,1.0);gl_Position=projectionMatrix*mv;',
-        'gl_PointSize=clamp((3.4+3.8*aSeed)*uPixel*16.0/max(3.0,-mv.z)*(1.0-p*.35),1.5,18.0);',
+        'gl_PointSize=clamp((3.8+4.2*aSeed)*uPixel*18.0/max(3.0,-mv.z)*(1.0-p*.32),1.8,20.0);',
         'float twinkle=.72+.28*sin(t*30.0+aSeed*99.0);',
-        'vAlpha=step(aLag,uAge)*(1.0-smoothstep(.45,1.0,p))*twinkle*(1.0-aLag*1.8);vInner=aInner;vSeed=aSeed;}'
+        'vAlpha=step(aLag,uAge)*(1.0-smoothstep(.45,1.0,p))*twinkle*(1.0-aLag*1.4)*.88;vInner=aInner;vSeed=aSeed;}'
       ].join('\n'),
       fragmentShader:[
         'uniform vec3 uColor,uCore;varying float vAlpha,vInner,vSeed;void main(){float r=length(gl_PointCoord-.5);',
-        'float a=exp(-r*r*18.0)*(1.0-smoothstep(.36,.5,r))*vAlpha;vec3 col=mix(uColor,uCore,vInner+.25*vSeed);',
-        'gl_FragColor=vec4(col*1.9,a);',
+        'float a=exp(-r*r*24.0)*(1.0-smoothstep(.34,.5,r))*vAlpha;vec3 col=mix(uColor,uCore,vInner*.8+.2*vSeed);',
+        'gl_FragColor=vec4(col*1.45,a);',
         '#include <tonemapping_fragment>','#include <colorspace_fragment>','}'
       ].join('\n')
     }));
     const awardPalette=[0xffb946,0xff4578,0x4fd2ff,0xffe47c,0xd57dff,0x52f7ba];
+    const shockGeo=this.own(new T.RingGeometry(.76,.84,48));
     const launchers=[-1,1].map((side,li)=>{
       this.cone(this.root,stone,side*4.8,-.48,-4.5,.28,.38,.75,14);
       this.ring(this.root,gold,side*4.8,-.10,-4.5,.28,.04,true);
-      const count=this.space.quality===0?200:340,lags=4,n=count*lags;
+      const count=this.space.quality===0?240:420,lags=6,n=count*lags;
       const vel=new Float32Array(n*3),seed=new Float32Array(n),lag=new Float32Array(n),inner=new Float32Array(n);
       for(let i=0;i<count;i++) {
-        const a=i*2.39996323,y=1-2*(i+.5)/count,r=Math.sqrt(1-y*y),inShell=i>count*.72?1:0;
-        const sp=(inShell?2.6:5.6)*(.8+this.rand()*.35),s=this.rand();
+        const a=i*2.39996323,y=1-2*(i+.5)/count,r=Math.sqrt(1-y*y),inShell=i>count*.70?1:0;
+        const sp=(inShell?3.4:7.2)*(.8+this.rand()*.35),s=this.rand();
         for(let j=0;j<lags;j++) {
           const k=i*lags+j;vel.set([Math.cos(a)*r*sp,y*sp,Math.sin(a)*r*sp],k*3);
-          seed[k]=s;lag[k]=j*.04;inner[k]=inShell;
+          seed[k]=s;lag[k]=j*.035;inner[k]=inShell;
         }
       }
       const bGeo=this.own(new T.BufferGeometry());
@@ -1110,21 +1112,23 @@ export class FestivalWorld {
       bGeo.setAttribute('aInner',new T.BufferAttribute(inner,1));
       const bMat=this.own(fwShader.clone());
       const pts=new T.Points(bGeo,bMat);pts.frustumCulled=false;this.root.add(pts);
+      const shockMat=this.own(new T.MeshBasicMaterial({color:0xfff1c4,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}));
+      const shockRing=new T.Mesh(shockGeo,shockMat);this.root.add(shockRing);
       const rBall=this.ball(this.root,this.basic(0xffe188),side*4.8,0,-4.5,.11,.16,.11);
-      const bl=new T.PointLight(0xffb446,0,28);this.root.add(bl);
-      return {side,li,pts,bMat,rBall,bl,cycle:2.8};
+      const bl=new T.PointLight(0xffb446,0,32);this.root.add(bl);
+      return {side,li,pts,bMat,shockRing,shockMat,rBall,bl,cycle:2.8};
     });
     this.anim=(t,dt,s,m)=>{
       fountains(m?t:0);
       mist(t,m);
       launchers.forEach(l=>{
         const lt=m?(t+l.li*1.4)%l.cycle:-1,riseDur=.62;
-        if(lt<0){l.pts.visible=false;l.rBall.visible=false;l.bl.intensity=0;return;}
+        if(lt<0){l.pts.visible=false;l.shockRing.visible=false;l.rBall.visible=false;l.bl.intensity=0;return;}
         const slot=Math.floor((t+l.li*1.4)/l.cycle);
         const targetX=l.side*(4.6+Math.sin(slot*2.3)*.75),targetY=5.4+Math.cos(slot*1.7)*.75,targetZ=-4.5;
         if(lt<riseDur) {
           const rp=lt/riseDur;
-          l.pts.visible=false;l.rBall.visible=true;l.bl.intensity=0;
+          l.pts.visible=false;l.shockRing.visible=false;l.rBall.visible=true;l.bl.intensity=0;
           l.rBall.position.set(l.side*4.8+(targetX-l.side*4.8)*rp,-.10+(targetY+.10)*rp,-4.5);
         } else {
           const age=lt-riseDur;
@@ -1134,9 +1138,15 @@ export class FestivalWorld {
           l.bMat.uniforms.uPixel.value=this.space.renderer.getPixelRatio();
           l.bMat.uniforms.uColor.value.setHex(awardPalette[(slot+l.li)%awardPalette.length]);
           l.bMat.uniforms.uCore.value.setHex(awardPalette[(slot+l.li+2)%awardPalette.length]);
+          l.shockRing.visible=age<.42;
+          if(age<.42){
+            l.shockRing.position.set(targetX,targetY,targetZ);
+            l.shockRing.scale.setScalar(.8+age*8.5);
+            l.shockMat.opacity=.28*(1-age/.42);
+          }
           l.bl.position.set(targetX,targetY,targetZ);
           l.bl.color.setHex(awardPalette[(slot+l.li)%awardPalette.length]);
-          l.bl.intensity=age<.55?80*(1-age/.55):0;
+          l.bl.intensity=age<.55?95*(1-age/.55):0;
         }
       });
       cup.rotation.y=m?t*.75:0;
@@ -1215,6 +1225,34 @@ export class FestivalWorld {
     const haloMat=this.own(new T.PointsMaterial({map:halo,color:0xffbd69,size:2.1,transparent:true,
       depthWrite:false,blending:T.AdditiveBlending}));
     const halos=new T.Points(glowGeo,haloMat);halos.frustumCulled=false;this.root.add(halos);
+    // Tàn lửa vàng & đom đóm 3D bay lơ lửng từ dưới lên trên cùng hoa đăng.
+    const emberCount=this.space.quality===0?48:90;
+    const emberPos=new Float32Array(emberCount*3),emberSeed=new Float32Array(emberCount);
+    for(let i=0;i<emberCount;i++) {
+      emberPos.set([(this.rand()-.5)*22,this.rand()*11-2,6-this.rand()*24],i*3);
+      emberSeed[i]=this.rand();
+    }
+    const emberGeo=this.own(new T.BufferGeometry());
+    emberGeo.setAttribute('position',new T.BufferAttribute(emberPos,3));
+    emberGeo.setAttribute('aSeed',new T.BufferAttribute(emberSeed,1));
+    const emberMat=this.own(new T.ShaderMaterial({
+      uniforms:{uTime:{value:0},uPixel:{value:this.space.renderer.getPixelRatio()}},
+      transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+      vertexShader:[
+        'attribute float aSeed;uniform float uTime,uPixel;varying float vA;',
+        'void main(){vec3 p=position;p.y=-2.5+mod(p.y+2.5+uTime*(.55+aSeed*.65),11.5);',
+        'p.x+=sin(uTime*1.3+aSeed*19.0)*.45;vec4 mv=modelViewMatrix*vec4(p,1.0);',
+        'gl_Position=projectionMatrix*mv;gl_PointSize=clamp((2.2+aSeed*2.8)*uPixel*14.0/max(2.0,-mv.z),2.0,14.0);',
+        'vA=.45+.55*sin(uTime*4.2+aSeed*40.0);}'
+      ].join('\n'),
+      fragmentShader:[
+        'varying float vA;void main(){float r=length(gl_PointCoord-.5);',
+        'float a=exp(-r*r*20.0)*(1.0-smoothstep(.35,.5,r))*vA;',
+        'gl_FragColor=vec4(vec3(1.0,.78,.32)*1.6,a);',
+        '#include <tonemapping_fragment>','#include <colorspace_fragment>','}'
+      ].join('\n')
+    }));
+    const embers=new T.Points(emberGeo,emberMat);embers.frustumCulled=false;this.root.add(embers);
     const inst=[];
     for(let style=0;style<4;style++) {
       const selected=seeds.map((v,i)=>v.style===style?i:-1).filter(i=>i>=0),template=templates[style];
@@ -1261,6 +1299,7 @@ export class FestivalWorld {
     const d=new T.Object3D(),matrix=new T.Matrix4();
     this.anim=(t,dt,s,m)=>{
       if(this.reflect)this.reflect.material.uniforms.uTime.value=m?t:0;
+      emberMat.uniforms.uTime.value=m?t:0;
       seeds.forEach((v,i)=>{
         const y=-3.2+((v.y+t*(m?v.speed:0)*1.35)%12.2);
         d.position.set(v.x+Math.sin(t*.24+v.phase)*.34,y,v.z);
@@ -1313,8 +1352,11 @@ export class FestivalWorld {
           mat.map=this.label(s.wishes[i].text,'#6e3829','#ffe3a0',512,100);mat.needsUpdate=true;
           g.userData.wishText=s.wishes[i].text;
         }
-        const age=Math.max(0,t-g.userData.born),col=i%5;
-        g.position.set((col-2)*1.8+Math.sin(age*.4+i)*.28,-2.8+((age*1.05)%11.5),4.5-(i%3)*1.1);
+        const age=Math.max(0,t-g.userData.born),isNewest=i===s.wishes.length-1,col=i%5;
+        const wx=isNewest?Math.sin(age*.5)*.22:(col-2)*1.8+Math.sin(age*.4+i)*.28;
+        const wz=isNewest?5.4:4.5-(i%3)*1.1;
+        g.position.set(wx,-2.8+((age*1.12)%11.5),wz);
+        g.scale.setScalar(isNewest?1.22:1);
         g.rotation.y=Math.sin(t*.5+i)*.12;g.rotation.z=Math.sin(t*.62+i)*.035;
       });
       const view=s.id==='closing'?1:smooth(s.t/24);
