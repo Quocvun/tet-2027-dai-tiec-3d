@@ -1,6 +1,6 @@
 const clamp=(v)=>Math.max(0,Math.min(1,v));
 const smooth=(v)=>{v=clamp(v);return v*v*(3-2*v);};
-const STEP=1, TOTAL=STEP*10, CELEBRATE=10;
+const STEP=1, TOTAL=STEP*10, CELEBRATE=7;
 
 export function countdownFrame(t) {
   if(t>=TOTAL) return {text:'2027',progress:0,age:t-TOTAL,final:true};
@@ -309,7 +309,7 @@ export class Countdown3D {
     const scale=Math.min(width*.79/this.bounds.x,height*.36/this.bounds.y);
     const enter=reduced?1:.84+.16*smooth(frame.age/.16);
     const beatPunch=reduced?0:Math.sin(Math.min(1,frame.age/.25)*Math.PI)*.04;
-    const outroZoom=frame.final&&!reduced?smooth((frame.age-8.8)/1.2):0;
+    const outroZoom=frame.final&&!reduced?smooth((frame.age-5.6)/1.4):0;
     const celScale=frame.final&&!reduced?(1+.045*Math.sin(frame.age*2.2)+outroZoom*.65):1;
     this.number.scale.setScalar(scale*(enter+beatPunch)*celScale);
     this.number.rotation.y=reduced?0:frame.final?Math.sin(frame.age*.9)*.18:Math.sin(elapsed*.7)*.05;
@@ -330,7 +330,7 @@ export class Countdown3D {
     if(this.ribbons.visible) {
       this.ribbonMat.uniforms.uTime.value=frame.age;
       this.ribbonMat.uniforms.uRatio.value=this.space.renderer.getPixelRatio();
-      this.ribbonMat.uniforms.uAlpha.value=smooth(frame.age/.8)*(1-smooth((frame.age-9.0)/1.0));
+      this.ribbonMat.uniforms.uAlpha.value=smooth(frame.age/.75)*(1-smooth((frame.age-5.9)/1.1));
     }
     this.celLanterns.visible=!!frame.final;
     if(this.celLanterns.visible) {

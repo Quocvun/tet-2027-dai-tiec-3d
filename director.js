@@ -108,7 +108,7 @@ export class FestivalDirector {
       this.clear();if(this.world){this.world=null;}
     }
     this.id=id;this.elapsed=0;this.lastDigit='';
-    if(id==='countdown') this.audio.start(true);
+    if(id==='countdown') this.audio.start(true,10);
     if(STAGES.some(s=>s[0]===id))this.state.enter(id);
     this.audio.setMood(id==='countdown'?'intro':id);
     this.make(id);
@@ -134,11 +134,11 @@ export class FestivalDirector {
       const tr=this.transitioning;
       if(tr) {
         const tdt=Math.min(Math.max(raw,0),.12);
-        tr.t+=tdt;const p=clamp(tr.t/.46),cover=smooth(p<.5?p*2:(1-p)*2),css=document.documentElement.style;
+        tr.t+=tdt;const p=clamp(tr.t/.36),cover=smooth(p<.5?p*2:(1-p)*2),css=document.documentElement.style;
         css.setProperty('--wipe-cover',String(cover));css.setProperty('--iris-radius',(cover*83)+'vmax');
         css.setProperty('--iris-strength',String(cover));css.setProperty('--iris-angle',((p-.5)*68)+'deg');
         css.setProperty('--wipe-progress',String(p));
-        if(p>=.5&&!tr.switched){tr.switched=true;this.switchTo(tr.to);this.last=0;}
+        if(p>=.5&&!tr.switched){tr.switched=true;this.switchTo(tr.to);this.last=performance.now();}
         if(p>=1) {
           css.setProperty('--wipe-cover','0');css.setProperty('--iris-strength','0');
           this.transitioning=null;this.phase='playing';
@@ -181,7 +181,8 @@ export class FestivalDirector {
   start(stageId='countdown') {
     if(this.phase==='ready') {
       this.paused=false;this.state.reset();this.phase='playing';
-      this.audio.start(stageId==='countdown');
+      if(stageId!=='countdown')this.audio.start(false);
+      else this.audio.start(false);
       this.transition(ORDER.includes(stageId)?stageId:'countdown');
     }
   }

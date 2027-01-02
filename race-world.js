@@ -4,7 +4,7 @@ import {riverWave} from './river.js';
 const TAU=Math.PI*2;
 const raceWaterShader={
   name:'RaceRiverReflection',
-  uniforms:{tDiffuse:{value:null},color:{value:null},textureMatrix:{value:null},uTime:{value:0},uTravel:{value:0}},
+  uniforms:{tDiffuse:{value:null},color:{value:null},textureMatrix:{value:null},uTime:{value:0},uTravel:{value:0},uBoost:{value:0}},
   vertexShader:[
     'uniform mat4 textureMatrix; uniform float uTime,uTravel;',
     'varying vec4 vReflect; varying vec3 vWorld; varying float vCrest;',
@@ -23,7 +23,7 @@ const raceWaterShader={
     '}'
   ].join('\n'),
   fragmentShader:[
-    'uniform sampler2D tDiffuse; uniform vec3 color; uniform float uTime,uTravel;',
+    'uniform sampler2D tDiffuse; uniform vec3 color; uniform float uTime,uTravel,uBoost;',
     'varying vec4 vReflect; varying vec3 vWorld; varying float vCrest;',
     'void main(){',
     'vec2 p=vWorld.xz; float t=uTime;',
@@ -31,30 +31,46 @@ const raceWaterShader={
     'float a=sin(p.x*1.8+zFlow*2.4+t*3.2);',
     'float b=sin(p.x*4.1-zFlow*3.1+t*2.8);',
     'float c=sin(zFlow*.65+t*2.2+p.x*.9);',
+    'float d=cos(p.x*6.5+zFlow*5.2+t*4.0);',
+    'float caustic=pow(max(0.0,sin(p.x*3.2+zFlow*1.9+t*2.1)*cos(zFlow*2.6-p.x*2.4+t*1.7)),2.0);',
     'float dist=length(cameraPosition-vWorld);',
     'vec2 uv=vReflect.xy/vReflect.w;',
-    'float fade=clamp(24.0/dist,.18,1.0);',
-    'uv+=vec2(a*.0028+b*.0018,c*.0048+a*.0025)*fade;',
+    'float fade=clamp(26.0/dist,.2,1.0);',
+    'uv+=vec2(a*.0032+b*.0020+d*.0010,c*.0056+a*.0028)*fade;',
     'float valid=smoothstep(0.0,.035,uv.x)*smoothstep(0.0,.035,1.0-uv.x)*smoothstep(0.0,.035,uv.y)*smoothstep(0.0,.035,1.0-uv.y);',
     'vec3 reflection=texture2D(tDiffuse,clamp(uv,.001,.999)).rgb;',
     'vec3 viewDir=normalize(cameraPosition-vWorld);',
-    'float fres=pow(1.0-clamp(viewDir.y,0.0,1.0),1.85);',
-    'vec3 deep=vec3(.018,.082,.115)*(1.0+.24*c+vCrest*1.8);',
-    'float shoreFoam=smoothstep(8.2,10.0,abs(p.x))*(.25+.18*sin(zFlow*1.9+t*3.0));',
-    'float crestFoam=smoothstep(.10,.21,vCrest)*.14;',
-    'float glint=pow(max(0.0,a*.4+b*.3+c*.3),8.0)*.04;',
-    'gl_FragColor=vec4(mix(deep,reflection,(.38+.52*fres)*valid)+vec3(.78,.92,.96)*(shoreFoam+crestFoam)+vec3(1.0,.82,.45)*glint,1.0);',
+    'float fres=pow(1.0-clamp(viewDir.y,0.0,1.0),1.75);',
+    'float shallow=smoothstep(4.5,10.2,abs(p.x));',
+    'vec3 deep=mix(vec3(.015,.088,.130),vec3(.035,.185,.205),shallow)*(1.0+.24*c+vCrest*1.85);',
+    'vec3 refractCol=deep+vec3(.07,.24,.28)*caustic*(.45+.55*shallow);',
+    'float currentBand=smoothstep(.82,.995,sin(p.x*4.2+sin(zFlow*.35)*.8)*sin(zFlow*.28+t*3.8));',
+    'float shoreFoam=smoothstep(8.1,10.0,abs(p.x))*(.28+.22*sin(zFlow*1.9+t*3.4));',
+    'float crestFoam=smoothstep(.10,.22,vCrest)*.18;',
+    'float glint=pow(max(0.0,a*.38+b*.32+c*.3),7.0)*(.055+uBoost*.08);',
+    'vec3 col=mix(refractCol,reflection,(.36+.54*fres)*valid);',
+    'col+=vec3(.78,.94,.98)*(shoreFoam+crestFoam+currentBand*(.09+uBoost*.12));',
+    'col+=vec3(1.0,.84,.48)*glint;',
+    'gl_FragColor=vec4(col,1.0);',
     '#include <tonemapping_fragment>',
     '#include <colorspace_fragment>',
     '}'
   ].join('\n')
 };
+function raceWave(x,z,travel,t) {
+  const zFlow=z-travel;
+  return (
+    Math.sin(zFlow*.24+t*2.6+x*.18)*.15+
+    Math.cos(zFlow*.48+t*3.4-x*.25)*.08+
+    Math.sin(x*.52-t*1.8+zFlow*.15)*.05
+  );
+}
 export function buildRace(w) {
   const T=w.T,gold=w.mat(0xeab65e,{metalness:.68,roughness:.22});
   const red=w.mat(0xb62730,{roughness:.35}),wood=w.mat(0x754027,{roughness:.57});
   const leaf=w.mat(0x426e45),pink=w.mat(0xf09bb1,{emissive:0x381018});
   const glow=w.mat(0xffbf66,{emissive:0xff8a29,emissiveIntensity:1.5});
-  const water=w.mesh(new T.PlaneGeometry(220,220),w.mat(0x23495a,{metalness:.55,roughness:.27}),0,-1,-42);
+  const water=w.mesh(new T.PlaneGeometry(220,220),w.mat(0x133847,{metalness:.5,roughness:.3}),0,-1.65,-42);
   water.rotation.x=-Math.PI/2;w.reflectWater(-.985,-42,raceWaterShader);
   w.mesh(new T.SphereGeometry(2.5,32,18),w.basic(0xffd69a),-7,5,-60);
   for(let layer=0;layer<2;layer++) {
@@ -70,21 +86,34 @@ export function buildRace(w) {
     w.box(w.root,w.mat(0x4e5542),side*15,-.75,-42,10,1.2,150);
     w.box(w.root,wood,side*10.15,-.58,-42,.18,.25,150);
   }
-  const shore=[],flowers=[],lights=[],posts=[],railSegments=[],bankLanterns=[],bankLanternCaps=[],treeTrunks=[],treeCrowns=[];
+  const shore=[],flowers=[],lights=[],posts=[],railSegments=[],bankLanterns=[],bankLanternCaps=[],treeTrunks=[],treeBranches=[],treeCanopies=[],stoneLanterns=[];
   for(const side of [-1,1]) for(let i=0;i<110;i++) {
     const z=15-i*1.5,x=side*(11.1+w.rand()*3.4),y=-.12+w.rand()*.5;
     w.stamp(shore,x,y,z,.55,.35,.62,0,w.rand()*TAU,0,0x657b48);
     if(i%3===0) {
-      w.stamp(flowers,x,y+.33,z,.18,.24,.18,0,0,0,0xf1a2b6);
+      w.stamp(flowers,x,y+.33,z,.18,.24,.18,0,0,0,i%6===0?0xffcf58:0xf1a2b6);
       w.stamp(lights,side*10.1,.15,z,.12,.22,.12,0,0,0,0xffc26b);
     }
+    if(i%6===0) {
+      w.stamp(stoneLanterns,side*10.75,.15,z,.20,.65,.20,0,0,0,0x857c74);
+    }
     if(i%5===0) {
-      const tx=side*(13.2+(i%2)*1.8),th=2.8+(i%3)*.8;
-      w.stamp(treeTrunks,tx,th*.45-.5,z,.24,th,.24,0,0,0,0x5f3c26);
+      const tx=side*(13.4+(i%2)*1.9),th=3.2+(i%3)*.9;
+      w.stamp(treeTrunks,tx,th*.42-.5,z,.22,th,.22,0,0,side*.04,0x5a3824);
       const isBang=i%10===0;
-      const crownCol=isBang?0x3b7a38:i%2?0xff94b4:0xffcf48;
-      w.stamp(treeCrowns,tx,th-.1,z,isBang?1.95:1.45,isBang?.85:1.25,isBang?1.95:1.45,0,w.rand()*TAU,0,crownCol);
-      if(isBang) w.stamp(treeCrowns,tx,th+.65,z,1.3,.65,1.3,0,0,0,0x4f8f42);
+      const tiers=isBang?3:2;
+      for(let tier=0;tier<tiers;tier++) {
+        const ty=th*(isBang?(.48+tier*.24):(.68+tier*.22));
+        const reach=isBang?(2.25-tier*.48):(1.45-tier*.35);
+        const col=isBang?[0x2e6d32,0x49883a,0x7aa042][tier]:(i%2?[0xff84aa,0xffb3c8][tier%2]:[0xffbd2e,0xffe06e][tier%2]);
+        for(let bi=0;bi<(isBang?5:4);bi++) {
+          const ba=bi*TAU/(isBang?5:4)+tier*.6+i*.4;
+          const bx=tx+Math.cos(ba)*reach*.65,bz=z+Math.sin(ba)*reach*.65;
+          w.stamp(treeBranches,tx+Math.cos(ba)*reach*.32,ty-.08,z+Math.sin(ba)*reach*.32,.08,reach*.72,.08,Math.sin(ba)*1.18,0,-Math.cos(ba)*1.18,0x67432a);
+          w.stamp(treeCanopies,bx,ty+.18,bz,isBang?1.15-tier*.18:.88-tier*.14,isBang?.24:.32,isBang?1.02-tier*.16:.80-tier*.12,0,ba,0,col);
+        }
+        w.stamp(treeCanopies,tx,ty+.32,z,isBang?1.25-tier*.24:.92-tier*.16,.28,isBang?1.25-tier*.24:.92-tier*.16,0,w.rand()*TAU,0,col);
+      }
     }
   }
   for(const side of [-1,1]) for(let i=0;i<55;i++) {
@@ -101,12 +130,14 @@ export function buildRace(w) {
     [w.batch(w.root,new T.SphereGeometry(1,8,6),w.mat(0xffffff),shore),shore],
     [w.batch(w.root,new T.SphereGeometry(1,8,6),w.mat(0xffffff),flowers),flowers],
     [w.batch(w.root,new T.SphereGeometry(1,8,6),w.basic(0xffffff),lights),lights],
+    [w.batch(w.root,new T.CylinderGeometry(.6,1,1,6),w.mat(0xffffff,{roughness:.82}),stoneLanterns),stoneLanterns],
     [w.batch(w.root,new T.CylinderGeometry(1,1,1,8),w.mat(0xffffff,{roughness:.74}),posts),posts],
     [w.batch(w.root,new T.BoxGeometry(.10,.12,3.9),w.mat(0xffffff,{roughness:.68}),railSegments),railSegments],
     [w.batch(w.root,new T.CylinderGeometry(1,1,1,8),w.mat(0xffffff,{emissive:0x761612,emissiveIntensity:.55}),bankLanterns),bankLanterns],
     [w.batch(w.root,new T.SphereGeometry(1,12,8),w.mat(0xffffff,{metalness:.56,roughness:.28}),bankLanternCaps),bankLanternCaps],
-    [w.batch(w.root,new T.CylinderGeometry(.6,1,1,8),w.mat(0xffffff,{roughness:.85}),treeTrunks),treeTrunks],
-    [w.batch(w.root,new T.SphereGeometry(1,10,8),w.mat(0xffffff,{roughness:.68,emissive:0x221014,emissiveIntensity:.2}),treeCrowns),treeCrowns]
+    [w.batch(w.root,new T.CylinderGeometry(.52,1,1,8),w.mat(0xffffff,{roughness:.88}),treeTrunks),treeTrunks],
+    [w.batch(w.root,new T.CylinderGeometry(.55,1,1,6),w.mat(0xffffff,{roughness:.86}),treeBranches),treeBranches],
+    [w.batch(w.root,new T.CylinderGeometry(.75,1,1,9),w.mat(0xffffff,{roughness:.66,emissive:0x1b1210,emissiveIntensity:.24}),treeCanopies),treeCanopies]
   ];
   const mist=driftingMist(w,Array.from({length:10},(_,i)=>[(i%2?1:-1)*9,.15,12-i*12,5,.85]));
   const streaks=w.own(new T.PlaneGeometry(.035,1.1)),streakMat=w.own(new T.MeshBasicMaterial({
@@ -141,11 +172,15 @@ export function buildRace(w) {
   }
   const logs=[];
   const log=new T.Group();
-  const trunk=w.cone(log,wood,0,-.72,0,.26,.30,1.85,12);trunk.rotation.z=Math.PI/2;
-  w.ring(log,w.basic(0xff6b52,{transparent:true,opacity:.65}),0,-.88,0,1.08,.032,true);
-  w.ball(log,leaf,-.42,-.52,.08,.16,.12,.14);w.ball(log,leaf,.35,-.50,-.05,.14,.10,.14);
+  const trunk=w.cone(log,wood,0,-.72,0,.26,.31,1.95,12);trunk.rotation.z=Math.PI/2;
+  const stub=w.cone(log,wood,.25,-.54,.08,.07,.12,.45,8);stub.rotation.set(.4,0,-.5);
+  const warnRing=w.ring(log,w.basic(0xff6b52,{transparent:true,opacity:.68}),0,-.88,0,1.12,.036,true);
+  warnRing.name='warnRing';
+  w.ring(log,w.basic(0xcbeff5,{transparent:true,opacity:.38}),0,-.90,0,1.28,.025,true);
+  w.ball(log,leaf,-.42,-.50,.08,.18,.12,.16);w.ball(log,leaf,.35,-.48,-.05,.15,.11,.15);
+  w.ball(log,leaf,-.08,-.50,-.12,.14,.09,.12);
   for(const side of [-1,1]) {
-    const cap=w.cone(log,gold,side*.92,-.72,0,.20,.20,.03,12);cap.rotation.z=Math.PI/2;
+    const cap=w.cone(log,gold,side*.97,-.72,0,.21,.21,.035,12);cap.rotation.z=Math.PI/2;
   }
   for(const v of RACE_LOGS){const g=log.clone();w.root.add(g);logs.push({g,v});}
   const boat=w.group();
@@ -241,11 +276,43 @@ export function buildRace(w) {
     const line=new T.Line(w.own(new T.BufferGeometry().setFromPoints(points)),foam);
     w.root.add(line);wakes.push(line);
   }
-  const sprayGeo=w.own(new T.BufferGeometry()),count=160,seed=[];
+  const boostAuraMat=w.basic(0xffcf48,{transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false});
+  const boostAura=w.ring(boat,boostAuraMat,0,-.48,.12,1.12,.032,true);
+  const sprayGeo=w.own(new T.BufferGeometry()),count=240,seed=[];
   sprayGeo.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(count*3),3));
   for(let i=0;i<count;i++)seed.push([w.rand(),w.rand(),w.rand()]);
-  const sprayMat=w.own(new T.PointsMaterial({color:0xc0e4e9,size:.055,transparent:true,opacity:.7,depthWrite:false}));
+  const sprayMat=w.own(new T.PointsMaterial({color:0xd2f3f8,size:.075,transparent:true,opacity:.78,depthWrite:false}));
   const spray=new T.Points(sprayGeo,sprayMat);spray.frustumCulled=false;w.root.add(spray);
+  // Hai giàn pháo hoa chào mừng ở vạch ĐÍCH 2027.
+  const finishFxMat=w.own(new T.ShaderMaterial({
+    uniforms:{uAge:{value:0},uColor:{value:new T.Color(0xffd05c)},uPixel:{value:1}},
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    vertexShader:[
+      'attribute float aSeed;uniform float uAge,uPixel;varying float vA;',
+      'void main(){float t=max(0.0,uAge);vec3 q=position*t*(.75+.35*aSeed);q.y-=2.4*t*t;',
+      'vec4 mv=modelViewMatrix*vec4(q,1.0);gl_Position=projectionMatrix*mv;',
+      'gl_PointSize=clamp((3.5+4.0*aSeed)*uPixel*16.0/max(3.0,-mv.z),2.0,18.0);',
+      'vA=(1.0-smoothstep(.25,1.6,t))*.9;}'
+    ].join('\n'),
+    fragmentShader:[
+      'uniform vec3 uColor;varying float vA;void main(){float r=length(gl_PointCoord-.5);',
+      'gl_FragColor=vec4(uColor*1.65,exp(-r*r*22.0)*vA);',
+      '#include <tonemapping_fragment>','#include <colorspace_fragment>','}'
+    ].join('\n')
+  }));
+  const finishBursts=[-1,1].map(side=>{
+    const bn=160,bv=new Float32Array(bn*3),bs=new Float32Array(bn);
+    for(let i=0;i<bn;i++){
+      const a=i*2.39996,yy=1-2*(i+.5)/bn,rr=Math.sqrt(1-yy*yy),sp=5.5+w.rand()*3.2;
+      bv.set([Math.cos(a)*rr*sp,yy*sp+1.5,Math.sin(a)*rr*sp],i*3);bs[i]=w.rand();
+    }
+    const bg=w.own(new T.BufferGeometry());
+    bg.setAttribute('position',new T.BufferAttribute(bv,3));
+    bg.setAttribute('aSeed',new T.BufferAttribute(bs,1));
+    const bm=w.own(finishFxMat.clone());
+    const pts=new T.Points(bg,bm);pts.position.set(side*5.2,3.8,-10);pts.visible=false;pts.frustumCulled=false;w.root.add(pts);
+    return {pts,bm,side};
+  });
   w.raceActor={boat,rower,rowerHead,rowerArms,paddles};
   return (t,dt,s,m)=>{
     const r=s.race,x=r.lane*3.8,travel=r.distance;
@@ -261,19 +328,23 @@ export function buildRace(w) {
     }
     streakSeeds.forEach(([sx,sz,k],i)=>{
       temp.position.set(sx,-.975,((sz+travel+100)%114)-100);
-      temp.rotation.set(-Math.PI/2,0,0);temp.scale.set(1,k,1);temp.updateMatrix();streak.setMatrixAt(i,temp.matrix);
+      temp.rotation.set(-Math.PI/2,0,0);temp.scale.set(1,k*(1+boost*.8),1);temp.updateMatrix();streak.setMatrixAt(i,temp.matrix);
     });streak.instanceMatrix.needsUpdate=true;
     if(w.reflect){
       w.reflect.material.uniforms.uTime.value=m?t:0;
       if(w.reflect.material.uniforms.uTravel)w.reflect.material.uniforms.uTravel.value=travel;
+      if(w.reflect.material.uniforms.uBoost)w.reflect.material.uniforms.uBoost.value=boost;
     }
     const wt=m?t:0;
-    const wy=riverWave(x,travel,wt),wyF=riverWave(x,travel+1.1,wt),wyR=riverWave(x+.9,travel,wt);
-    const wavePitch=Math.atan2(wy-wyF,1.1),waveRoll=Math.atan2(wy-wyR,.9);
-    boat.position.set(x,wy*.42+.04,0);
-    boat.rotation.x=(m?wavePitch*.55+Math.sin(t*24)*.13*impact-boost*.035:0);
-    boat.rotation.z=(m?waveRoll*.45+(r.target-r.lane)*-.18+Math.sin(t*19)*.10*impact:0);
-    boat.rotation.y=m?(r.target-r.lane)*-.12+Math.sin(t*21)*.09*impact:0;
+    const wy=raceWave(x,0,travel,wt),wyF=raceWave(x,-1.2,travel,wt),wyR=raceWave(x+1.0,0,travel,wt);
+    const wavePitch=Math.atan2(wy-wyF,1.2),waveRoll=Math.atan2(wy-wyR,1.0);
+    const turn=r.target-r.lane;
+    boat.position.set(x,wy*.88+.06,0);
+    boat.rotation.x=(m?wavePitch*.72+Math.sin(t*24)*.13*impact-boost*.055:0);
+    boat.rotation.z=(m?waveRoll*.62+turn*-.22+Math.sin(t*19)*.10*impact:0);
+    boat.rotation.y=m?turn*-.19+Math.sin(t*2.6)*.035+Math.sin(t*21)*.09*impact:0;
+    boostAuraMat.opacity=boost*.42;
+    boostAura.scale.setScalar(.96+boost*.26+Math.sin(t*12)*.05);
     rowerBody.rotation.z=m?Math.sin(t*4.3)*.045+Math.sin(t*24)*.09*impact:0;
     const finishPose=r.finished ? .16 : 0;
     rowerHead.rotation.x=m?Math.sin(t*4.3)*.09-Math.sin(t*24)*.13*impact-finishPose:0;
@@ -288,26 +359,45 @@ export function buildRace(w) {
     for(const {g,gate} of gates) {
       const z=travel-gate.at;g.visible=z<15&&z>-105;g.position.set(gate.lane*3.8,0,z);
     }
-    for(const {g,v} of logs){const z=travel-v.at;g.visible=z<13&&z>-95;g.position.set(v.lane*3.8,0,z);}
-    for(const {b,d,side} of buoys){const z=travel-d;b.visible=z<14&&z>-95;b.position.set(side*5.4,0,z);}
+    for(const {g,v} of logs){
+      const z=travel-v.at;g.visible=z<13&&z>-95;
+      const lw=raceWave(v.lane*3.8,z,travel,wt);
+      g.position.set(v.lane*3.8,lw*.6,z);
+      const wr=g.getObjectByName('warnRing');
+      if(wr)wr.scale.setScalar(.95+Math.sin(wt*6+v.at)*.12);
+    }
+    for(const {b,d,side} of buoys){const z=travel-d;b.visible=z<14&&z>-95;b.position.set(side*5.4,raceWave(side*5.4,z,travel,wt)*.7,z);}
     if(r.rivals)r.rivals.forEach((rv,idx)=>{
       const rb=rivalBoats[idx];
       if(!rb)return;
       const rz=travel-rv.dist,rx=rv.lane*3.8;
       rb.visible=rz<14&&rz>-95;
-      const rwy=riverWave(rx,rv.dist,wt),rwyF=riverWave(rx,rv.dist+1.1,wt),rwyR=riverWave(rx+.9,rv.dist,wt);
-      rb.position.set(rx,rwy*.42+.04,rz);
-      rb.rotation.x=m?Math.atan2(rwy-rwyF,1.1)*.52:0;
-      rb.rotation.z=m?Math.atan2(rwy-rwyR,.9)*.4:0;
+      const rwy=raceWave(rx,rz,travel,wt),rwyF=raceWave(rx,rz-1.2,travel,wt),rwyR=raceWave(rx+1.0,rz,travel,wt);
+      rb.position.set(rx,rwy*.88+.06,rz);
+      rb.rotation.x=m?Math.atan2(rwy-rwyF,1.2)*.68:0;
+      rb.rotation.z=m?Math.atan2(rwy-rwyR,1.0)*.52:0;
+    });
+    finishBursts.forEach((fb,idx)=>{
+      const show=m&&r.finished;
+      fb.pts.visible=show;
+      if(show){
+        const age=(t+idx*.8)%1.6;
+        fb.pts.position.set(fb.side*4.4,3.8,-8);
+        fb.bm.uniforms.uAge.value=age;
+        fb.bm.uniforms.uPixel.value=w.space.renderer.getPixelRatio();
+        fb.bm.uniforms.uColor.value.setHex([0xffcc52,0xff5288,0x4fd2ff][Math.floor((t+idx*.8)/1.6)%3]);
+      }
     });
     wakes.forEach((line,i)=>{
-      const p=(i/6+(m?travel:0)*.028)%1,k=.55+p*3;
-      line.position.set(x,-.97,.8+p*5.5);line.scale.set(k,1,1+p*1.6);
+      const p=(i/6+(m?travel:0)*.028)%1,k=.55+p*3.2;
+      line.position.set(x,-.965,.8+p*5.8);line.scale.set(k,1,1+p*1.8);
     });
     const pos=sprayGeo.attributes.position;
     seed.forEach(([a,b,c],i)=>{
-      const p=(a+(m?t:0)*(.7+c*.5))%1;
-      pos.setXYZ(i,x+(b-.5)*p*3,-.88+Math.sin(p*Math.PI)*c*.4,.8+p*3);
+      const p=(a+(m?t:0)*(.85+c*.65+boost*.5))%1;
+      const spreadX=(b-.5)*(i%3===0?1.8:p*3.8);
+      const startZ=i%3===0?-1.1:.8;
+      pos.setXYZ(i,x+spreadX,-.86+Math.sin(p*Math.PI)*c*(.58+boost*.35),startZ+p*(i%3===0?1.9:3.4));
     });pos.needsUpdate=true;
     const shakeX=m&&impact>0?Math.sin(t*52)*.14*impact:0;
     w.camera(x*.58+shakeX+(m?1.15:0),3.05,6.4,x*.54,.15,-12,53+boost*6.5);

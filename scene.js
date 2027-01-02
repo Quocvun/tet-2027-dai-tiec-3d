@@ -61,13 +61,13 @@ class AmbientAudio {
     this.track=document.getElementById('theme-song')||new Audio('./assets/tet-dong-day.mp3');
     this.track.loop=true; this.track.preload='auto'; this.track.volume=.46;
   }
-  async start(resetTrack=false) {
+  async start(resetTrack=false,seekSec=null) {
     this.enabled=true;
     try {
       if(!this.ctx) {
         const AudioContextClass=window.AudioContext||window.webkitAudioContext;
         if(!AudioContextClass) {
-          if(resetTrack)this.track.currentTime=0;
+          if(resetTrack)this.track.currentTime=seekSec??0;
           await this.track.play();
           return;
         }
@@ -88,7 +88,11 @@ class AmbientAudio {
       }
       await this.ctx.resume();
       this.track.muted=this.muted;
-      if(resetTrack) this.track.currentTime=0;
+      if(resetTrack) {
+        const target=seekSec??0;
+        if(this.track.readyState>=1) this.track.currentTime=target;
+        else this.track.addEventListener('loadedmetadata',()=>{this.track.currentTime=target;},{once:true});
+      }
       if(this.track.paused||resetTrack) await this.track.play();
       this.autoplayBlocked=false;
     } catch { /* Trình duyệt có thể từ chối âm thanh. */ }
@@ -316,22 +320,17 @@ class SpaceScene {
     if(this.quality<2||this.composer||this.bloomLoading) return;
     this.bloomLoading=true;
     try {
-      const [{EffectComposer},{RenderPass},{UnrealBloomPass},{OutputPass},bokeh]=await Promise.all([
+      const [{EffectComposer},{RenderPass},{UnrealBloomPass},{OutputPass}]=await Promise.all([
         import('three/addons/postprocessing/EffectComposer.js'),
         import('three/addons/postprocessing/RenderPass.js'),
         import('three/addons/postprocessing/UnrealBloomPass.js'),
-        import('three/addons/postprocessing/OutputPass.js'),
-        import('three/addons/postprocessing/BokehPass.js').catch(()=>({}))
+        import('three/addons/postprocessing/OutputPass.js')
       ]);
       if(this.disposed||this.quality<2) return;
       const T=this.THREE;
       this.composer=new EffectComposer(this.renderer);
       this.composer.addPass(new RenderPass(this.scene,this.camera));
-      if(bokeh.BokehPass) {
-        this.bokehPass=new bokeh.BokehPass(this.scene,this.camera,{focus:8,aperture:.00022,maxblur:.0035});
-        this.bokehPass.enabled=false;this.composer.addPass(this.bokehPass);
-      }
-      this.bloomPass=new UnrealBloomPass(new T.Vector2(innerWidth,innerHeight),.28,.42,1.02);
+      this.bloomPass=new UnrealBloomPass(new T.Vector2(innerWidth,innerHeight),.26,.40,1.02);
       this.composer.addPass(this.bloomPass);
       this.outputPass=new OutputPass(); this.composer.addPass(this.outputPass);
       this.resize();

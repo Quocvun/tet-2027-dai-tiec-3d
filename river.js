@@ -1,7 +1,7 @@
 const clamp=x=>Math.max(0,Math.min(1,x));
 const smooth=x=>{x=clamp(x);return x*x*(3-2*x);};
 const TAU=Math.PI*2;
-export const RIVER_DURATION=20;
+export const RIVER_DURATION=26;
 // Dòng chảy chính: mọi số hạng có (-t*k) nhân hệ số dương theo x => sóng TrÔI từ trái sang phải.
 export function riverWave(x,z,t) {
   return (
@@ -22,14 +22,14 @@ export function riverSlope(x,z,t) {
 }
 function eventsFor(rand) {
   const palette=[0xffb43c,0xff3b6b,0x49c6ff,0xffe074,0xd07aff,0x42f5b3,0xff6b3d];
-  const times=[.1,.75,1.4,2.05,2.7,3.35,4.0,4.65,5.3,5.95,6.6,7.25,7.9,8.55,
-    9.2,9.85,10.5,11.15,11.8,12.45,13.1,13.75,14.4,15.05,15.7,16.35,17.0,17.65,18.3,18.95,
-    19.6,20.2,20.8,21.4,22.0,22.6,23.2,23.8,24.4];
+  const times=[.02,.18,.48,.85,1.3,1.8,2.35,2.9,3.45,4.0,4.55,5.15,5.75,6.35,
+    7.0,7.65,8.3,8.95,9.6,10.25,10.9,11.55,12.2,12.85,13.5,14.15,14.8,15.45,16.1,16.75,
+    17.4,18.05,18.7,19.35,20.0,20.6,21.2,21.8,22.4,23.0,23.6,24.2];
   return times.map((start,i)=>{
-    const side=i%2?1:-1,x=i%5===0?(rand()-.5)*16:side*(6+rand()*16);
-    return {start,rise:.72+rand()*.32,x,y:14.2+rand()*7.2,z:-24-rand()*11,
+    const side=i%2?1:-1,x=i%5===0?(rand()-.5)*14:side*(5+rand()*16);
+    return {start,rise:i<2?.48:.68+rand()*.30,x,y:13.8+rand()*7.6,z:-23-rand()*11,
       kind:i%6,tint:palette[i%palette.length],coreTint:palette[(i+3)%palette.length],
-      tilt:(rand()-.5)*1.2,scale:1.45+rand()*.65};
+      tilt:(rand()-.5)*1.2,scale:1.55+rand()*.62};
   });
 }
 
@@ -122,6 +122,7 @@ export const waterShader={
     'float b=sin(flow.x*4.4-flow.y*2.3-t*2.4);',
     'float c=sin(p.x*.55-t*1.4+p.y*1.2);',
     'float d=sin(flow.x*8.2+flow.y*4.8-t*2.9);',
+    'float caustic=pow(max(0.0,sin(flow.x*2.4+flow.y*1.9-t*1.6)*cos(flow.x*1.7-flow.y*2.3-t*1.2)),2.0);',
     'float dist=length(cameraPosition-vWorld);',
     'vec2 uv=vReflect.xy/vReflect.w;',
     'float fade=clamp(24.0/dist,.18,1.0);',
@@ -129,12 +130,12 @@ export const waterShader={
     'float valid=smoothstep(0.0,.035,uv.x)*smoothstep(0.0,.035,1.0-uv.x)*smoothstep(0.0,.035,uv.y)*smoothstep(0.0,.035,1.0-uv.y);',
     'vec3 reflection=texture2D(tDiffuse,clamp(uv,.001,.999)).rgb;',
     'vec3 viewDir=normalize(cameraPosition-vWorld);',
-    'float fres=pow(1.0-clamp(viewDir.y,0.0,1.0),1.85);',
-    'vec3 deep=vec3(.009,.036,.060)*(1.0+.22*c+vCrest*1.8);',
-    'float glint=pow(max(0.0,a*.35+b*.25+c*.4),9.0)*.032;',
+    'float fres=pow(1.0-clamp(viewDir.y,0.0,1.0),1.8);',
+    'vec3 deep=vec3(.009,.042,.072)*(1.0+.22*c+vCrest*1.85)+vec3(.03,.12,.16)*caustic*.42;',
+    'float glint=pow(max(0.0,a*.35+b*.25+c*.4),8.5)*.042;',
     'float streak=sin(flow.x*.62-flow.y*7.0-t*.9)*sin(flow.x*1.7+t*1.3);',
-    'float foam=smoothstep(.10,.20,vCrest)*.09+smoothstep(.55,.95,streak)*smoothstep(.05,.16,vCrest)*.08;',
-    'gl_FragColor=vec4(mix(deep,reflection,(.40+.55*fres)*valid)+vec3(.78,.48,.20)*glint+vec3(.72,.85,.95)*foam,1.0);',
+    'float foam=smoothstep(.09,.20,vCrest)*.12+smoothstep(.52,.95,streak)*smoothstep(.04,.16,vCrest)*.11;',
+    'gl_FragColor=vec4(mix(deep,reflection,(.40+.55*fres)*valid)+vec3(.84,.54,.24)*glint+vec3(.76,.90,.98)*foam,1.0);',
     '#include <tonemapping_fragment>',
     '#include <colorspace_fragment>',
     '}'
@@ -171,7 +172,34 @@ export class River3D {
     this.wakeGeo.setAttribute('uv',new T.Float32BufferAttribute(wu,2));
     this.wakeGeo.setIndex(wi);
     this.environment();
-    this.lights();this.city();this.bridge();this.spectators();this.water();this.makeBoats();
+    this.lights();this.city();this.bridge();this.spectators();this.water();this.makeRiverFlow();this.makeBoats();
+    this.rayShaderMat=this.own(new T.ShaderMaterial({
+      uniforms:{uAge:{value:0},uLife:{value:1.05},uTint:{value:new T.Color()},uCoreTint:{value:new T.Color()},uSpread:{value:1}},
+      transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+      vertexShader:[
+        'attribute vec3 aDir; attribute float aEnd; attribute float aSeed;',
+        'uniform float uAge,uLife,uSpread;',
+        'varying float vA; varying float vEnd; varying float vSeed;',
+        'void main(){',
+        'float p=clamp(uAge/uLife,0.0,1.0);',
+        'float dist=(1.0-exp(-2.8*uAge))/2.8*uSpread;',
+        'float tail=max(0.0,dist-mix(0.18,0.55,p)*uSpread);',
+        'vec3 q=aDir*mix(tail,dist,aEnd);',
+        'q.y-=2.4*uAge*uAge;',
+        'gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.0);',
+        'vA=(1.0-smoothstep(0.25,1.0,p))*0.92;',
+        'vEnd=aEnd; vSeed=aSeed;',
+        '}'
+      ].join('\n'),
+      fragmentShader:[
+        'uniform vec3 uTint,uCoreTint; varying float vA,vEnd,vSeed;',
+        'void main(){',
+        'vec3 col=mix(uTint,uCoreTint,vEnd*0.6+vSeed*0.25);',
+        'gl_FragColor=vec4(col*1.65,vA*(0.35+0.65*vEnd));',
+        '#include <tonemapping_fragment>','#include <colorspace_fragment>',
+        '}'
+      ].join('\n')
+    }));
     this.fireMaterial=this.own(new T.ShaderMaterial({
       uniforms:{uAge:{value:0},uLife:{value:3.2},uRatio:{value:1},uTint:{value:new T.Color()},uCoreTint:{value:new T.Color()},uKind:{value:0},uSpread:{value:1},uWind:{value:new T.Vector2(.42,.06)}},
       transparent:true,depthWrite:false,blending:T.AdditiveBlending,
@@ -593,6 +621,28 @@ export class River3D {
       if(frame++%interval===0) reflect(...args);
     };
   }
+  makeRiverFlow() {
+    const T=this.T;
+    const flowCount=this.space.quality===0?36:72;
+    const flowGeo=this.own(new T.PlaneGeometry(1.9,.14));
+    const flowMat=this.own(new T.MeshBasicMaterial({color:0xbce6f2,transparent:true,opacity:.26,depthWrite:false,side:T.DoubleSide}));
+    this.flowMesh=new T.InstancedMesh(flowGeo,flowMat,flowCount);
+    this.flowMesh.frustumCulled=false;this.root.add(this.flowMesh);
+    this.flowSeeds=Array.from({length:flowCount},()=>({
+      x:(this.rand()-.5)*72,z:-22+this.rand()*34,speed:1.95+this.rand()*1.35,scale:.65+this.rand()*.9,phase:this.rand()*TAU
+    }));
+    const lanternMat=this.own(new T.MeshPhysicalMaterial({color:0xff7f4a,emissive:0xff5518,emissiveIntensity:1.55,roughness:.35}));
+    const padMat=this.own(new T.MeshStandardMaterial({color:0x326a40,roughness:.62}));
+    this.riverLotuses=Array.from({length:14},(_,i)=>{
+      const g=new T.Group();this.root.add(g);
+      const pad=new T.Mesh(this.own(new T.CylinderGeometry(.42,.42,.04,12)),padMat);g.add(pad);
+      const glowCup=new T.Mesh(this.own(new T.SphereGeometry(.20,10,8)),lanternMat);
+      glowCup.position.y=.14;glowCup.scale.set(1,1.15,1);g.add(glowCup);
+      const sp=new T.Sprite(this.own(new T.SpriteMaterial({map:this.glow,color:0xffbe66,transparent:true,blending:T.AdditiveBlending,depthWrite:false,opacity:.7})));
+      sp.position.y=.18;sp.scale.set(1.2,1.2,1);g.add(sp);
+      return {g,x:-34+i*5.2,z:-20+(i%5)*5.8,speed:1.35+(i%3)*.32,phase:i*1.2};
+    });
+  }
   makeBoats() {
     const T=this.T;
     const wood=this.own(new T.MeshPhysicalMaterial({color:0x69311c,roughness:.38,clearcoat:.65,metalness:.18,side:T.DoubleSide}));
@@ -789,6 +839,25 @@ export class River3D {
     mat.uniforms.uWind.value.set(.34+this.rand()*.26,(this.rand()-.5)*.22);
     const pts=new T.Points(geo,mat);pts.position.set(x,e.y,e.z);pts.frustumCulled=false;this.root.add(pts);
     this.dynamic.push({object:pts,start:e.start+e.rise,life:life*1.12+.6,dispose:()=>{geo.dispose();mat.dispose();}});
+    // Tia phóng nổ 3D rực sáng (starburst rays) văng tung tóe ngay khoảnh khắc đùng đoàng.
+    const rayN=this.space.quality===0?110:210,rDir=new Float32Array(rayN*6),rEnd=new Float32Array(rayN*2),rSeed=new Float32Array(rayN*2);
+    for(let i=0;i<rayN;i++) {
+      const ra=i*2.399963,ry=1-2*(i+.5)/rayN,rr=Math.sqrt(1-ry*ry),rs=(19+this.rand()*16)*(e.scale||1.55);
+      const vx=Math.cos(ra)*rr*rs,vy=ry*rs,vz=Math.sin(ra)*rr*rs,sd=this.rand();
+      for(let end=0;end<2;end++) {
+        rDir.set([vx,vy,vz],(i*2+end)*3);rEnd[i*2+end]=end;rSeed[i*2+end]=sd;
+      }
+    }
+    const rayGeo=new T.BufferGeometry();
+    rayGeo.setAttribute('position',new T.BufferAttribute(new Float32Array(rayN*6),3));
+    rayGeo.setAttribute('aDir',new T.BufferAttribute(rDir,3));
+    rayGeo.setAttribute('aEnd',new T.BufferAttribute(rEnd,1));
+    rayGeo.setAttribute('aSeed',new T.BufferAttribute(rSeed,1));
+    const rMat=this.rayShaderMat.clone();
+    rMat.uniforms.uTint.value.setHex(e.tint);rMat.uniforms.uCoreTint.value.setHex(e.coreTint||0xffe48f);
+    rMat.uniforms.uSpread.value=spread;
+    const rays=new T.LineSegments(rayGeo,rMat);rays.position.set(x,e.y,e.z);rays.frustumCulled=false;this.root.add(rays);
+    this.dynamic.push({object:rays,start:e.start+e.rise,life:1.15,dispose:()=>{rayGeo.dispose();rMat.dispose();}});
     // Vòng xung kích: quầng sáng xòe ra ngay khoảnh khắc nổ, rồi tan trong 0.35s.
     this.shockwaves??=[];
     this.shockGeo??=this.own(new T.RingGeometry(.62,1,64));
@@ -830,10 +899,30 @@ export class River3D {
       c.position.x+=Math.sin(t*48)*.035*shock;
       c.position.y+=Math.cos(t*41)*.025*shock;
     }
-    c.lookAt(0,3.4,-29);
+    c.lookAt(0,4.3,-27);
     this.waterMesh.material.uniforms.uTime.value=reduced?0:t;
     this.cityTime.value=t;
     this.animateCrowd(t,motion);
+    if(this.flowMesh) {
+      const dummy=new T.Object3D(),tmFlow=motion?t:0;
+      this.flowSeeds.forEach((f,i)=>{
+        const x=((f.x+tmFlow*f.speed+36)%72)-36;
+        const y=-1+riverWave(x,f.z,tmFlow)+.06;
+        dummy.position.set(x,y,f.z);
+        dummy.rotation.set(-Math.PI/2,0,Math.sin(tmFlow+f.phase)*.06);
+        dummy.scale.set(f.scale,1,1);dummy.updateMatrix();this.flowMesh.setMatrixAt(i,dummy.matrix);
+      });
+      this.flowMesh.instanceMatrix.needsUpdate=true;
+    }
+    if(this.riverLotuses) {
+      const tmLot=motion?t:0;
+      this.riverLotuses.forEach(l=>{
+        const x=((l.x+tmLot*l.speed+36)%72)-36;
+        const y=-1+riverWave(x,l.z,tmLot)+.04;
+        l.g.position.set(x,y,l.z+Math.sin(tmLot*.6+l.phase)*.22);
+        l.g.rotation.y=tmLot*.25+l.phase;
+      });
+    }
     while(this.nextEvent<this.events.length&&t>=this.events[this.nextEvent].start)
       this.launch(this.events[this.nextEvent++]);
     for(let i=this.rockets.length-1;i>=0;i--) {

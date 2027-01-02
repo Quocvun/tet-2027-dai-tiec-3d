@@ -64,6 +64,7 @@ function App() {
     const onTouch=e=>{
       clearTimeout(touchTimer);
       setTouchNote('✦ '+String(e.detail||'Vạn sự như ý'));
+      setWishOpen(true);window.party?.setWishHold(true);
       touchTimer=setTimeout(()=>setTouchNote(''),2600);
     };
     addEventListener('party-status',change);addEventListener('party-hud',update);addEventListener('lantern-touch',onTouch);
@@ -256,10 +257,10 @@ function App() {
       <div className="eyebrow"><i/> {phase==='closing'?'KHOẢNH KHẮC CUỐI NĂM':'GỬI LỜI CHÚC NĂM MỚI'} <i/></div>
       <h2>{titles[phase]}</h2>
       <p className="wish-blessing">{phase==='closing'
-        ?'Cảm ơn bạn đã cùng đi qua đêm hội 3D. Những chiếc đèn hoa đăng đang bay lên cao; giờ hãy chuyển sang phần viết lời chúc riêng cho năm mới 2027.'
-        :'Chúc mọi người năm mới an khang, nhiều sức khỏe, gia đình sum vầy và đạt được mọi điều mong ước trong năm Đinh Mùi 2027!'}</p>
+        ?'Cảm ơn bạn đã cùng đi qua đêm hội 3D. Những chiếc đèn hoa đăng đang bay lên cao; giờ hãy viết lời chúc năm mới của bạn.'
+        :'Hãy viết lời chúc năm mới của bạn để gửi trao yêu thương trong năm Đinh Mùi 2027!'}</p>
       {phase==='closing'&&<button type="button" className="newyear-open-btn" onClick={()=>window.party?.showWishForm()}>
-        Mở thiệp gửi lời chúc năm mới <span aria-hidden="true">→</span>
+        Hãy viết lời chúc năm mới của bạn <span aria-hidden="true">→</span>
       </button>}
       {phase==='end'&&<>
         <form onSubmit={submitGreeting}><label className="wish-name">Tên của bạn

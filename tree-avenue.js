@@ -324,6 +324,29 @@ export function buildAvenue(w) {
     }
   }
   w.batch(w.root,new T.SphereGeometry(1,6,5),w.basic(0xffffff),fairyPts);
+  // Tia nắng xuân vàng dịu chiếu xuyên qua vòm lá Cây Bàng và hoa đào/mai.
+  const sunBeamMat=w.own(new T.ShaderMaterial({
+    uniforms:{uTime:{value:0},uColor:{value:new T.Color(0xffe19c)}},
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,
+    vertexShader:[
+      'varying vec2 vUv; varying vec3 vN,vV;',
+      'void main(){vUv=uv; vec4 p=modelViewMatrix*vec4(position,1.0);',
+      'vN=normalMatrix*normal; vV=-p.xyz; gl_Position=projectionMatrix*p;}'
+    ].join('\n'),
+    fragmentShader:[
+      'uniform float uTime; uniform vec3 uColor; varying vec2 vUv; varying vec3 vN,vV;',
+      'void main(){float edge=pow(abs(dot(normalize(vN),normalize(vV))),2.2);',
+      'float fade=smoothstep(0.0,.28,vUv.y)*(1.0-smoothstep(.52,1.0,vUv.y));',
+      'float shimmer=.85+.15*sin(uTime*.9+vUv.x*8.0);',
+      'gl_FragColor=vec4(uColor*1.35,edge*fade*shimmer*.065);',
+      '#include <tonemapping_fragment>','#include <colorspace_fragment>','}'
+    ].join('\n')
+  }));
+  const sunBeams=[];
+  for(let i=0;i<5;i++) {
+    const bm=w.mesh(new T.CylinderGeometry(.55,2.6,12,18,1,true),sunBeamMat,-1.2+i*.55,3.2,2-i*10.5);
+    bm.rotation.z=-.38;bm.castShadow=false;bm.receiveShadow=false;sunBeams.push(bm);
+  }
   const fog=driftingMist(w,Array.from({length:18},(_,i)=>[(i%2?1:-1)*(4.5+w.rand()*2.5),.35+w.rand()*.5,12-i*3,5,.9]));
   const fallCount=w.space.quality===0?130:260,flakes=[];
   for(let i=0;i<fallCount;i++)flakes.push({x:(w.rand()-.5)*10,y:w.rand()*7,z:8-w.rand()*54,
@@ -363,6 +386,7 @@ export function buildAvenue(w) {
   let lastFallFrame=-1;
   return (t,dt,state,reduced)=>{
     const tm=reduced?0:t;fog(t,!reduced);
+    sunBeamMat.uniforms.uTime.value=tm;
     if(leafMat.userData.treeWind)leafMat.userData.treeWind.value=tm;
     if(flowerMat.userData.treeWind)flowerMat.userData.treeWind.value=tm;
     if(Math.floor(tm*24)!==lastFallFrame) {

@@ -17,10 +17,52 @@ export class Intro3D {
 
     this.lights();
     this.sacredRings();
+    this.auroraHalo();
     this.godRays();
     this.embers();
     this.lanterns();
     this.petals();
+  }
+
+  auroraHalo() {
+    const T = this.T;
+    this.haloMat = this.own(
+      new T.ShaderMaterial({
+        uniforms: { uTime: { value: 0 } },
+        transparent: true,
+        depthWrite: false,
+        blending: T.AdditiveBlending,
+        side: T.DoubleSide,
+        vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+        fragmentShader: [
+          'uniform float uTime;varying vec2 vUv;',
+          'void main(){',
+          'vec2 p=(vUv-0.5)*2.0;float r=length(p);float a=atan(p.y,p.x);',
+          'float wave=sin(a*6.0-uTime*1.2)*0.08+cos(a*10.0+uTime*0.9)*0.04;',
+          'float ring=exp(-pow((r-0.68+wave)*5.5,2.0))*0.42;',
+          'float core=exp(-r*r*3.8)*0.22;',
+          'vec3 col=mix(vec3(1.0,0.46,0.18),vec3(1.0,0.88,0.48),0.5+0.5*sin(a*3.0+uTime));',
+          'gl_FragColor=vec4(col*1.5,(ring+core)*(1.0-smoothstep(0.85,1.0,r)));',
+          '#include <tonemapping_fragment>',
+          '#include <colorspace_fragment>',
+          '}'
+        ].join('\n')
+      })
+    );
+    this.haloPlane = new T.Mesh(this.own(new T.PlaneGeometry(14, 14)), this.haloMat);
+    this.haloPlane.position.set(0, 0.1, -5.2);
+    this.root.add(this.haloPlane);
+    if (this.space.models) {
+      this.space.models.attach(this.root, 'white-lotus-flower', {
+        x: 0,
+        y: -4.4,
+        z: -2.4,
+        scale: 2.35,
+        emissive: 0x5c1a30,
+        emissiveIntensity: 0.35,
+        resources: this.owned
+      });
+    }
   }
 
   own(o) {
@@ -303,6 +345,7 @@ export class Intro3D {
     const m = reduced ? 0 : 1;
     this.emberMat.uniforms.uTime.value = m ? t : 0;
     this.emberMat.uniforms.uRatio.value = this.space.renderer.getPixelRatio();
+    if (this.haloMat) this.haloMat.uniforms.uTime.value = m ? t : 0;
     this.rayMat.uniforms.uTime.value = m ? t : 0;
     this.pulseLight.intensity = 24 + m * Math.sin(t * 1.4) * 6;
 
