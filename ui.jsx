@@ -51,18 +51,25 @@ function App() {
   const [mode,setMode]=useState('classic');
   const [graphics,setGraphics]=useState('auto');
   const [menuOpen,setMenuOpen]=useState(false);
+  const [touchNote,setTouchNote]=useState('');
   const input=useRef(null),urlRef=useRef(''),request=useRef(0);
   useEffect(()=>{
+    let touchTimer=0;
     const change=()=>{
       const next=window.partyStatus;setPhase(next);setNumber(window.partyNumber||'');
-      if(next==='lanterns'){setWishOpen(false);window.party?.setWishHold(false);}
-      if(next==='end'){setWishOpen(true);window.party?.setWishHold(false);}
+      if(next==='lanterns'){setWishOpen(false);window.party?.setWishHold(false);setSent(false);}
+      if(next==='end'){setWishOpen(true);window.party?.setWishHold(false);setSent(false);}
     };
     const update=()=>setHud(window.partyHud||{});
-    addEventListener('party-status',change);addEventListener('party-hud',update);
+    const onTouch=e=>{
+      clearTimeout(touchTimer);
+      setTouchNote('✦ '+String(e.detail||'Vạn sự như ý'));
+      touchTimer=setTimeout(()=>setTouchNote(''),2600);
+    };
+    addEventListener('party-status',change);addEventListener('party-hud',update);addEventListener('lantern-touch',onTouch);
     window.partyPhoto=defaultPhoto;change();update();
-    return ()=>{removeEventListener('party-status',change);removeEventListener('party-hud',update);
-      request.current++;if(urlRef.current)URL.revokeObjectURL(urlRef.current);};
+    return ()=>{clearTimeout(touchTimer);removeEventListener('party-status',change);removeEventListener('party-hud',update);
+      removeEventListener('lantern-touch',onTouch);request.current++;if(urlRef.current)URL.revokeObjectURL(urlRef.current);};
   },[]);
   function choose(e) {
     const file=e.target.files?.[0];e.target.value='';if(!file)return;
@@ -79,6 +86,12 @@ function App() {
   const intro=['loading','ready'].includes(phase);
   const game=['catch','pigs','race','wheel'].includes(phase);
   const labels={catch:'Hứng Lộc',pigs:'Đập Heo Đất',race:'Đua Thuyền Hoa',wheel:'Vòng Quay May Mắn'};
+  const gameQuestions={
+    catch:['Trò chơi 1 · Hứng Lộc','Bạn đã sẵn sàng hứng bao lì xì và tiền vàng đầu xuân 2027 chưa?'],
+    pigs:['Trò chơi 2 · Đập Heo Đất','Bạn đã sẵn sàng đập heo đất vàng may mắn từ trong các ô tròn chưa?'],
+    race:['Trò chơi 3 · Đua Thuyền Hoa','Bạn đã sẵn sàng cầm lái thuyền rồng vượt sóng về đích chưa?'],
+    wheel:['Trò chơi 4 · Vòng Quay May Mắn','Bạn đã sẵn sàng quay vòng quay tài lộc đầu năm mới chưa?']
+  };
   const titles={flowers:'Đường hoa xuân',awards:'Lễ trao giải',lanterns:'Thả đèn hoa đăng',
     closing:'Chúc mừng năm mới',end:'Hẹn một mùa xuân mới'};
   const hints={catch:'Di chuyển giỏ hứng lì xì & tiền vàng · Né đồng hồ deadline',pigs:'Chạm vào heo đang trồi lên · Có thể dùng phím 1–9',
@@ -91,7 +104,13 @@ function App() {
   };
   const openWish=()=>{setSent(false);setWishOpen(true);window.party?.setWishHold(true);};
   const continueLanterns=()=>{setWishOpen(false);window.party?.setWishHold(false);};
-  const submit=e=>{
+  const submitLantern=e=>{
+    e.preventDefault();
+    if(window.party?.wish(wish)) {
+      setSentWish(wish.trim());setWish('');setSent(true);setWishOpen(false);window.party?.setWishHold(false);
+    }
+  };
+  const submitGreeting=e=>{
     e.preventDefault();
     if(window.party?.wish(wish)) {
       const message=wish.trim(),sender=name.trim()||'Người chơi',href=mailto(message,sender);
@@ -172,21 +191,30 @@ function App() {
     </section>}
     {game&&<section className="game-ui">
       <div className="game-top"><div className="eyebrow">TRÒ CHƠI 3D</div><h2>{labels[phase]}</h2>
-        <div className="game-stats"><span>{hud.seconds}s</span><span>{phase==='wheel'?'Vòng quay':'Điểm '+hud.score}</span>
+        {!hud.awaitingStart&&<div className="game-stats"><span>{hud.seconds}s</span><span>{phase==='wheel'?'Vòng quay':'Điểm '+hud.score}</span>
           {phase==='catch'&&<span>Combo {hud.combo||0}</span>}
           {phase==='catch'&&hud.fever&&<span className="achieved-tag">✦ Mai Vàng ×2</span>}
           {phase==='pigs'&&<span>Combo {hud.pigCombo||0}</span>}
           {phase==='race'&&<span>Cổng {hud.race?.hits||0}/9</span>}
-          {hud.won&&<span className="achieved-tag">✦ Đã đạt</span>}</div>
-        {hud.target>0&&<div className="objective"><span>Mục tiêu {Math.min(hud.score||0,hud.target)}/{hud.target}</span>
+          {hud.won&&<span className="achieved-tag">✦ Đã đạt</span>}</div>}
+        {!hud.awaitingStart&&hud.target>0&&<div className="objective"><span>Mục tiêu {Math.min(hud.score||0,hud.target)}/{hud.target}</span>
           <i><b style={{width:Math.min(100,(hud.score||0)/hud.target*100)+'%'}}/></i></div>}
-        {phase==='race'&&<div className="objective"><span>{hud.race?.distance||0}/{RACE_LENGTH} m · {hud.race?.speed||0} m/s</span>
+        {!hud.awaitingStart&&phase==='race'&&<div className="objective"><span>{hud.race?.distance||0}/{RACE_LENGTH} m · {hud.race?.speed||0} m/s</span>
           <i><b style={{width:Math.min(100,(hud.race?.distance||0)/RACE_LENGTH*100)+'%'}}/></i></div>}
       </div>
-      {hud.note&&<div className="game-note">{hud.note}</div>}
-      {hud.celebrating&&<div className="game-win" role="status">✦ {phase==='wheel'?'Trúng lời chúc':phase==='race'?'Về đích':'Đạt mục tiêu'} ✦</div>}
-      <div className="game-hint">{phase==='wheel'&&hud.prize?'Kết quả · '+hud.prize+' (+'+(PRIZE_POINTS[PRIZES.indexOf(hud.prize)]||15)+' điểm)':hints[phase]}</div>
-      {phase==='wheel'&&!hud.spinning&&!hud.prize&&<button className="spin-button" onClick={()=>window.party?.spin()}>Quay</button>}
+      {hud.awaitingStart&&<div className="game-ready-card" role="dialog" aria-label={labels[phase]}>
+        <div className="eyebrow"><i/> {gameQuestions[phase][0]} <i/></div>
+        <p className="ready-question">{gameQuestions[phase][1]}</p>
+        <p className="ready-rules">{hints[phase]}</p>
+        <div className="ready-actions">
+          <button type="button" className="start" onClick={()=>window.party?.startGame()}>Bắt đầu chơi <span aria-hidden="true">→</span></button>
+          <button type="button" className="later" onClick={()=>window.party?.skipGame()}>Bỏ qua trò chơi này</button>
+        </div>
+      </div>}
+      {!hud.awaitingStart&&hud.note&&<div className="game-note">{hud.note}</div>}
+      {!hud.awaitingStart&&hud.celebrating&&<div className="game-win" role="status">✦ {phase==='wheel'?'Trúng lời chúc':phase==='race'?'Về đích':'Đạt mục tiêu'} ✦</div>}
+      {!hud.awaitingStart&&<div className="game-hint">{phase==='wheel'&&hud.prize?'Kết quả · '+hud.prize+' (+'+(PRIZE_POINTS[PRIZES.indexOf(hud.prize)]||15)+' điểm)':hints[phase]}</div>}
+      {!hud.awaitingStart&&phase==='wheel'&&!hud.spinning&&!hud.prize&&<button className="spin-button" onClick={()=>window.party?.spin()}>Quay</button>}
     </section>}
     {phase==='awards'&&<section className="awards-ui"><div className="eyebrow"><i/> VINH DANH <i/></div>
       <h2>Lễ trao giải</h2>
@@ -196,34 +224,56 @@ function App() {
           {hud.results?.[key]?.won?'✦ ':'○ '}{label} · {hud.results?.[key]?.score||0} · {hud.results?.[key]?.won?'Đạt':'Chưa đạt'}</span>)}</div>
       <div className="board">{hud.board?.map((v,i)=><div key={i}><b>{i+1}</b><span>{v.name}</span><strong>{v.score}</strong></div>)}</div>
     </section>}
-    {['lanterns','closing','end'].includes(phase)&&<section className="wish-ui">
-      <div className="eyebrow"><i/> {phase==='closing'?'KHOẢNH KHẮC CUỐI NĂM':phase==='end'?'LỜI CHÚC NĂM MỚI':'LỜI CHÚC ĐẦU NĂM'} <i/></div>
+    {phase==='lanterns'&&<section className="lantern-ui">
+      <div className="lantern-top"><div className="eyebrow"><i/> LỜI CHÚC ĐẦU NĂM <i/></div>
+        <h2>Thả đèn hoa đăng</h2>
+        <p className="lantern-sub">Chạm trực tiếp vào lồng đèn 3D đang bay lên để nhận lộc xuân</p>
+        {touchNote&&<div className="lantern-toast" role="status">{touchNote}</div>}
+      </div>
+      <div className="lantern-dock">
+        {!wishOpen&&<div className="wish-question">
+          <p>Bạn có muốn viết lời chúc lên lồng đèn rồi thả bay lên trời không?</p>
+          <div className="lantern-btn-row">
+            <button type="button" className="lantern-release-btn" onClick={openWish}>Có, viết lời thả lồng đèn</button>
+            <button type="button" className="lantern-next-btn" onClick={()=>window.party?.nextStage()}>Sang phần Lời chúc năm mới →</button>
+          </div>
+          {sent&&<small className="lantern-sent" role="status">✦ Lồng đèn mang lời chúc “{sentWish}” đã bay lên bầu trời!</small>}
+        </div>}
+        {wishOpen&&<form className="lantern-form" onSubmit={submitLantern}>
+          <label className="wish-message">Lời chúc khắc lên lồng đèn
+            <textarea value={wish} onChange={e=>setWish(e.target.value)} maxLength={60}
+              aria-label="Lời chúc lên lồng đèn" placeholder="Viết lời chúc để thả lồng đèn lên trời…" required rows={2}/>
+          </label>
+          <small className="wish-count" aria-live="polite">{wish.length}/60 ký tự</small>
+          <div className="lantern-btn-row">
+            <button type="submit" className="lantern-release-btn">Thả lồng đèn lên trời ↑</button>
+            <button type="button" className="later" onClick={continueLanterns}>Đóng</button>
+          </div>
+        </form>}
+      </div>
+    </section>}
+    {['closing','end'].includes(phase)&&<section className="wish-ui">
+      <div className="eyebrow"><i/> {phase==='closing'?'KHOẢNH KHẮC CUỐI NĂM':'GỬI LỜI CHÚC NĂM MỚI'} <i/></div>
       <h2>{titles[phase]}</h2>
       <p className="wish-blessing">{phase==='closing'
-        ?'Cảm ơn bạn đã cùng đi qua đêm hội. Những chiếc đèn hoa đăng vẫn đang mang lời chúc bay lên, chờ bạn gửi một lời chúc cuối năm.'
-        :'Chúc mọi người năm mới an khang, nhiều sức khỏe, gia đình sum vầy và luôn gặp điều may mắn. Chúc các bạn có một năm 2027 rực rỡ, vui vẻ và đạt được những điều mình mong ước!'}</p>
-      {phase==='closing'&&<button type="button" className="start closing-next" onClick={()=>window.party?.showWishForm()}>
-        Viết lời chúc năm mới <span aria-hidden="true">→</span>
+        ?'Cảm ơn bạn đã cùng đi qua đêm hội 3D. Những chiếc đèn hoa đăng đang bay lên cao; giờ hãy chuyển sang phần viết lời chúc riêng cho năm mới 2027.'
+        :'Chúc mọi người năm mới an khang, nhiều sức khỏe, gia đình sum vầy và đạt được mọi điều mong ước trong năm Đinh Mùi 2027!'}</p>
+      {phase==='closing'&&<button type="button" className="newyear-open-btn" onClick={()=>window.party?.showWishForm()}>
+        Mở thiệp gửi lời chúc năm mới <span aria-hidden="true">→</span>
       </button>}
-      {phase==='lanterns'&&!wishOpen&&<div className="wish-question">
-        <p>Bạn có muốn viết lời chúc gửi mọi người rồi thả đèn hoa đăng không?</p>
-        <button type="button" onClick={openWish}>Có, mình muốn viết lời chúc</button>
-        <button type="button" className="later" onClick={continueLanterns}>Để lát nữa</button>
-      </div>}
-      {(wishOpen||phase==='end')&&<>
-        <form onSubmit={submit}><label className="wish-name">Tên của bạn
+      {phase==='end'&&<>
+        <form onSubmit={submitGreeting}><label className="wish-name">Tên của bạn
           <input value={name} onChange={e=>{setName(e.target.value);window.party?.setName(e.target.value);setSent(false);}} maxLength={20}
             aria-label="Tên của bạn" placeholder="Tên người gửi" required/>
-        </label><label className="wish-message">Lời chúc dành cho mọi người
+        </label><label className="wish-message">Lời chúc năm mới gửi mọi người
           <textarea value={wish} onChange={e=>{setWish(e.target.value);setSent(false);}} maxLength={60}
-            aria-label="Lời chúc của bạn" placeholder="Viết lời chúc của bạn…" required rows={2}/>
+            aria-label="Lời chúc của bạn" placeholder="Viết lời chúc năm mới của bạn…" required rows={2}/>
         </label><small className="wish-count" aria-live="polite">{wish.length}/60 ký tự</small>
-        <button type="submit">Thả đèn &amp; soạn email</button></form>
-        {sent&&<small role="status">Đèn đã thả. Bản nháp email đã được mở; bấm Gửi trong ứng dụng thư để gửi.</small>}
+        <button type="submit" className="newyear-send-btn">Gửi lời chúc năm mới ✉</button></form>
+        {sent&&<small role="status">Lời chúc đã được chuẩn bị. Bấm Gửi trong ứng dụng thư để hoàn tất.</small>}
         {sent&&<a className="mail-fallback" href={mailto(sentWish,sentName)} target="_blank" rel="noreferrer">Mở lại bản nháp email</a>}
-        {phase==='lanterns'&&<button type="button" className="start continue-wishes" onClick={continueLanterns}>Tiếp tục hành trình <span aria-hidden="true">→</span></button>}
+        <button className="start replay" onClick={replay}>Xem lại từ đầu <span aria-hidden="true">↻</span></button>
       </>}
-      {phase==='end'&&<button className="start replay" onClick={replay}>Xem lại <span aria-hidden="true">↻</span></button>}
     </section>}
     {phase==='scene-transition'&&<Wipe kind={window.partyWipe||'light'}/>}
     <div className="sr" role="status" aria-live="polite">{phase==='countdown'?number:labels[phase]||titles[phase]||''}</div>

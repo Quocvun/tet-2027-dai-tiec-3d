@@ -23,13 +23,21 @@ export function buildRace(w) {
     w.box(w.root,w.mat(0x4e5542),side*15,-.75,-42,10,1.2,150);
     w.box(w.root,wood,side*10.15,-.58,-42,.18,.25,150);
   }
-  const shore=[],flowers=[],lights=[],posts=[],railSegments=[],bankLanterns=[],bankLanternCaps=[];
+  const shore=[],flowers=[],lights=[],posts=[],railSegments=[],bankLanterns=[],bankLanternCaps=[],treeTrunks=[],treeCrowns=[];
   for(const side of [-1,1]) for(let i=0;i<110;i++) {
     const z=15-i*1.5,x=side*(11.1+w.rand()*3.4),y=-.12+w.rand()*.5;
     w.stamp(shore,x,y,z,.55,.35,.62,0,w.rand()*TAU,0,0x657b48);
     if(i%3===0) {
       w.stamp(flowers,x,y+.33,z,.18,.24,.18,0,0,0,0xf1a2b6);
       w.stamp(lights,side*10.1,.15,z,.12,.22,.12,0,0,0,0xffc26b);
+    }
+    if(i%5===0) {
+      const tx=side*(13.2+(i%2)*1.8),th=2.8+(i%3)*.8;
+      w.stamp(treeTrunks,tx,th*.45-.5,z,.24,th,.24,0,0,0,0x5f3c26);
+      const isBang=i%10===0;
+      const crownCol=isBang?0x3b7a38:i%2?0xff94b4:0xffcf48;
+      w.stamp(treeCrowns,tx,th-.1,z,isBang?1.95:1.45,isBang?.85:1.25,isBang?1.95:1.45,0,w.rand()*TAU,0,crownCol);
+      if(isBang) w.stamp(treeCrowns,tx,th+.65,z,1.3,.65,1.3,0,0,0,0x4f8f42);
     }
   }
   for(const side of [-1,1]) for(let i=0;i<55;i++) {
@@ -49,7 +57,9 @@ export function buildRace(w) {
     [w.batch(w.root,new T.CylinderGeometry(1,1,1,8),w.mat(0xffffff,{roughness:.74}),posts),posts],
     [w.batch(w.root,new T.BoxGeometry(.10,.12,3.9),w.mat(0xffffff,{roughness:.68}),railSegments),railSegments],
     [w.batch(w.root,new T.CylinderGeometry(1,1,1,8),w.mat(0xffffff,{emissive:0x761612,emissiveIntensity:.55}),bankLanterns),bankLanterns],
-    [w.batch(w.root,new T.SphereGeometry(1,12,8),w.mat(0xffffff,{metalness:.56,roughness:.28}),bankLanternCaps),bankLanternCaps]
+    [w.batch(w.root,new T.SphereGeometry(1,12,8),w.mat(0xffffff,{metalness:.56,roughness:.28}),bankLanternCaps),bankLanternCaps],
+    [w.batch(w.root,new T.CylinderGeometry(.6,1,1,8),w.mat(0xffffff,{roughness:.85}),treeTrunks),treeTrunks],
+    [w.batch(w.root,new T.SphereGeometry(1,10,8),w.mat(0xffffff,{roughness:.68,emissive:0x221014,emissiveIntensity:.2}),treeCrowns),treeCrowns]
   ];
   const mist=driftingMist(w,Array.from({length:10},(_,i)=>[(i%2?1:-1)*9,.15,12-i*12,5,.85]));
   const streaks=w.own(new T.PlaneGeometry(.035,1.1)),streakMat=w.own(new T.MeshBasicMaterial({
@@ -68,23 +78,27 @@ export function buildRace(w) {
   }
   const gates=[];
   for(const gate of [...RACE_GATES,{at:RACE_LENGTH,lane:0,finish:true}]) {
-    const g=w.group(),r=1.23;
+    const g=w.group(),r=1.42;
     for(const side of [-1,1]) {
-      w.cone(g,red,side*r,.05,0,.085,.13,2.2,14);
-      w.cone(g,gold,side*r,-.87,0,.19,.22,.18,14);
-      w.ball(g,glow,side*r,1.18,0,.15,.22,.15);
+      w.cone(g,red,side*r,.15,0,.11,.15,2.6,14);
+      w.cone(g,gold,side*r,-.85,0,.22,.26,.22,14);
+      w.ball(g,glow,side*r,1.48,0,.18,.26,.18);
+      w.attachModel(g,'red-paper-lantern',{x:side*(r+.26),y:.95,z:0,scale:.42,emissive:0xff5518,emissiveIntensity:1.1});
     }
-    w.tube(g,gold,[[-r,1.05,0],[-r*.7,1.58,0],[0,1.84,0],[r*.7,1.58,0],[r,1.05,0]],.095);
-    w.box(g,gate.finish?gold:red,0,1.69,0,1.1,.26,.14);
-    const tex=w.label(gate.finish?'ĐÍCH':'CỔNG '+(gates.length+1),'#96282c','#ffe2a0',256,80);
-    w.mesh(new T.PlaneGeometry(1.0,.26),w.basic(0xffffff,{map:tex}),0,1.69,.085,g);
+    w.tube(g,gold,[[-r,1.35,0],[-r*.7,1.88,0],[0,2.14,0],[r*.7,1.88,0],[r,1.35,0]],.11);
+    w.ring(g,w.basic(gate.finish?0xffe578:0x6fe8ff,{transparent:true,opacity:.55}),0,.25,0,r*.88,.025,false);
+    w.box(g,gate.finish?gold:red,0,1.98,0,1.35,.30,.15);
+    const tex=w.label(gate.finish?'ĐÍCH · 2027':'CỔNG '+(gates.length+1),'#96282c','#ffe2a0',280,84);
+    w.mesh(new T.PlaneGeometry(1.22,.29),w.basic(0xffffff,{map:tex,side:T.DoubleSide}),0,1.98,.09,g);
     gates.push({g,gate});
   }
   const logs=[];
   const log=new T.Group();
-  const trunk=w.cone(log,wood,0,-.76,0,.22,.25,1.5,12);trunk.rotation.z=Math.PI/2;
+  const trunk=w.cone(log,wood,0,-.72,0,.26,.30,1.85,12);trunk.rotation.z=Math.PI/2;
+  w.ring(log,w.basic(0xff6b52,{transparent:true,opacity:.65}),0,-.88,0,1.08,.032,true);
+  w.ball(log,leaf,-.42,-.52,.08,.16,.12,.14);w.ball(log,leaf,.35,-.50,-.05,.14,.10,.14);
   for(const side of [-1,1]) {
-    const cap=w.cone(log,gold,side*.75,-.76,0,.16,.16,.025,12);cap.rotation.z=Math.PI/2;
+    const cap=w.cone(log,gold,side*.92,-.72,0,.20,.20,.03,12);cap.rotation.z=Math.PI/2;
   }
   for(const v of RACE_LOGS){const g=log.clone();w.root.add(g);logs.push({g,v});}
   const boat=w.group();
@@ -99,23 +113,23 @@ export function buildRace(w) {
   }
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));geo.setIndex(idx);geo.computeVertexNormals();
   w.attachModel(boat,'dragon-boat',{
-    x:0,y:-1.02,z:-.05,scale:3.35,
+    x:0,y:-1.02,z:.05,ry:Math.PI,scale:3.45,
     fallback:(ph)=>{
       w.mesh(geo,hull,0,0,0,ph);
       w.tube(ph,gold,rimL,.028);w.tube(ph,gold,rimR,.028);
       w.box(ph,wood,0,-.61,-.1,.77,.10,1.95);
     }
   });
-  w.attachModel(boat,'red-paper-lantern',{x:0,y:.38,z:.88,scale:.42,emissive:0xff5a1c,emissiveIntensity:1.25});
-  w.attachModel(boat,'white-lotus-flower',{x:0,y:-.34,z:.62,scale:.46});
-  w.box(boat,red,0,-.37,.25,.55,.36,.85);
-  // 2 thuyền rồng đối thủ đua song song hai bên dòng sông & công trình văn hoá bên bờ.
-  w.attachModel(w.root,'khue-van-cac-pavilion',{x:-14.5,y:-.7,z:-36,scale:6.5,ry:.25});
-  w.attachModel(w.root,'one-pillar-pagoda',{x:14.5,y:-.7,z:-44,scale:6.2,ry:-.3});
+  w.attachModel(boat,'red-paper-lantern',{x:0,y:.38,z:-1.05,scale:.42,emissive:0xff5a1c,emissiveIntensity:1.25});
+  w.attachModel(boat,'white-lotus-flower',{x:0,y:-.34,z:-.75,scale:.48});
+  w.box(boat,red,0,-.37,-.25,.55,.36,.85);
+  // 2 thuyền rồng đối thủ quay đầu rồng hướng về phía trước (-Z) cùng cổng văn hoá bên bờ.
+  w.attachModel(w.root,'khue-van-cac-pavilion',{x:-15.5,y:-.7,z:-46,scale:6.5,ry:.25});
+  w.attachModel(w.root,'one-pillar-pagoda',{x:15.5,y:-.7,z:-52,scale:6.2,ry:-.3});
   const rivalBoats=[-1,1].map((side)=>{
     const rb=w.group();
-    w.attachModel(rb,'dragon-boat',{x:0,y:-1.02,z:0,scale:3.2});
-    w.attachModel(rb,'red-paper-lantern',{x:0,y:.36,z:.82,scale:.4,emissive:0xff7028,emissiveIntensity:1.1});
+    w.attachModel(rb,'dragon-boat',{x:0,y:-1.02,z:0,ry:Math.PI,scale:3.25});
+    w.attachModel(rb,'red-paper-lantern',{x:0,y:.36,z:-.95,scale:.4,emissive:0xff7028,emissiveIntensity:1.1});
     return rb;
   });
   for(let i=0;i<9;i++) {
@@ -136,7 +150,7 @@ export function buildRace(w) {
     w.ball(lantern,glow,0,.02,.04,.045,.07,.045);
     w.cone(lantern,gold,0,-.16,0,.02,.012,.12,8);
   }
-  const rower=w.group(boat);rower.position.set(0,-.15,-.18);
+  const rower=w.group(boat);rower.position.set(0,-.15,.18);rower.rotation.y=Math.PI;
   const shirt=w.mat(0x287a79,{roughness:.64}),skin=w.mat(0xe6b28b,{roughness:.78});
   const hair=w.mat(0x39271f,{roughness:.82}),straw=w.mat(0xd9ae64,{roughness:.78});
   const rowerBody=w.group(rower);
@@ -246,6 +260,6 @@ export function buildRace(w) {
       pos.setXYZ(i,x+(b-.5)*p*3,-.88+Math.sin(p*Math.PI)*c*.4,.8+p*3);
     });pos.needsUpdate=true;
     const shakeX=m&&impact>0?Math.sin(t*52)*.14*impact:0;
-    w.camera(x*.58+shakeX,3.8,8.1,x*.52,.15,-10,53+boost*6.5);
+    w.camera(x*.58+shakeX+(m?1.15:0),3.05,6.4,x*.54,.15,-12,53+boost*6.5);
   };
 }

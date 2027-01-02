@@ -93,11 +93,11 @@ export function buildAvenue(w) {
   wood.map=bark;wood.bumpMap=bark;wood.bumpScale=.085;
   const branches=[],roots=[],leafList=[],petalList=[],pistils=[],buds=[],litter=[],trees=[],lanternPos=[];
   function segment(a,b,r,c) {branches.push({a,b,r,c});}
-  const count=w.space.quality===0?10:14;
-  const leavesPerCluster=w.space.quality===0?10:w.space.quality===1?13:16;
+  const count=w.space.quality===0?10:15;
+  const leavesPerCluster=w.space.quality===0?13:w.space.quality===1?18:22;
   for(const side of [-1,1]) for(let ti=0;ti<count;ti++) {
-    const random=rng(2027+ti*911+side*17003),z=12-ti*4.4+random()*.9;
-    const x=side*(4.65+random()*.55),height=4.85+random()*1.55,species=(ti+side+2)%2;
+    const random=rng(2027+ti*911+side*17003),z=12-ti*4.1+random()*.85;
+    const x=side*(4.65+random()*.55),height=5.25+random()*1.65,species=(ti+side+2)%2;
     const trunk=[];
     for(let i=0;i<=11;i++) {
       const u=i/11,y=height*u-.16;
@@ -125,17 +125,17 @@ export function buildAvenue(w) {
         return;
       }
       const seed=random();
-      for(let cl=0;cl<9;cl++) {
-        const a=cl*TAU/9+seed*TAU,rad=w.V(Math.cos(a),.12+random()*.55,Math.sin(a)).normalize();
-        const center=end.clone().addScaledVector(dir,(random()-.32)*.48).addScaledVector(rad,.12+random()*.22);
+      for(let cl=0;cl<10;cl++) {
+        const a=cl*TAU/10+seed*TAU,rad=w.V(Math.cos(a),.12+random()*.55,Math.sin(a)).normalize();
+        const center=end.clone().addScaledVector(dir,(random()-.32)*.55).addScaledVector(rad,.16+random()*.28);
       for(let j=0;j<leavesPerCluster;j++) {
-          const angle=j*TAU/leavesPerCluster+random()*.42,radius=.12+Math.sqrt(random())*.36;
+          const angle=j*TAU/leavesPerCluster+random()*.42,radius=.14+Math.sqrt(random())*.44;
           const volume=w.V(Math.cos(angle), (random()-.5)*.75, Math.sin(angle)).normalize().multiplyScalar(radius);
           const axis=rad.clone().multiplyScalar(.28+random()*.38).add(volume.clone().normalize().multiplyScalar(.48))
             .add(w.V((random()-.5)*.2,.14,(random()-.5)*.2)).normalize();
           const p=center.clone().add(volume);
           const q=new T.Quaternion().setFromUnitVectors(w.V(0,1,0),axis);q.multiply(new T.Quaternion().setFromAxisAngle(w.V(0,1,0),random()*TAU));
-          leafList.push({p,q,s:.19+random()*.12,c:[0x315c2d,0x456f33,0x648640,0x7d9248][Math.floor(random()*4)]});
+          leafList.push({p,q,s:.23+random()*.15,c:[0x2f5f2b,0x457332,0x648840,0x7d9646][Math.floor(random()*4)]});
         }
         if(cl%2===0||seed>.22) {
           const at=center.clone().addScaledVector(rad,.31);
@@ -158,12 +158,12 @@ export function buildAvenue(w) {
       }
       tip++;
     };
-    for(let level=0;level<7;level++) {
-      const y=height*(.20+level*.105),index=Math.min(11,Math.floor((y+.16)/height*11));
+    for(let level=0;level<8;level++) {
+      const y=height*(.18+level*.095),index=Math.min(11,Math.floor((y+.16)/height*11));
       const start=trunk[index].clone(),sides=level<3?[-1,1]:[level%2?-1:1];
       sides.forEach(s=>{
-          const dir=w.V(s*(.45+random()*.38)-side*.22,.68+random()*.26,(random()-.5)*.62);
-          grow(start,dir,1.65+random()*.75,.118,2,s);
+          const dir=w.V(s*(.48+random()*.42)-side*.24,.64+random()*.28,(random()-.5)*.68);
+          grow(start,dir,1.95+random()*.85,.125,2,s);
       });
     }
     trees.push({x,z,phase:random()*TAU,side,species});
@@ -171,6 +171,29 @@ export function buildAvenue(w) {
     for(let j=0;j<24;j++)litter.push({p:w.V(x+(random()-.5)*4.6,-.225,z+(random()-.5)*4.6),
       rot:random()*TAU,c:species===0?(random()>.5?0xf29eb4:0xe98aa6):0xf5cd52});
     void tip;
+  }
+  // Hàng Cây Bàng tán tầng rộng lớn hai bên đại lộ tăng vẻ rậm rạp, xanh mát.
+  for(const side of [-1,1]) for(let bi=0;bi<6;bi++) {
+    const rBang=rng(8027+bi*613+side*991),bz=9-bi*8.8+(rBang()-.5)*1.5,bx=side*(8.3+rBang()*1.3),bh=6.8+rBang()*1.4;
+    segment(w.V(bx,-.28,bz),w.V(bx,bh,bz),.34,0x5a3b28);
+    for(let root=0;root<5;root++) {
+      const ra=root*TAU/5;roots.push({a:w.V(bx,-.22,bz),b:w.V(bx+Math.cos(ra)*.95,-.26,bz+Math.sin(ra)*.95),r:.2,c:0x583a26});
+    }
+    for(let tier=0;tier<4;tier++) {
+      const ty=bh*(.45+tier*.165),spread=(3.6-tier*.52);
+      const arms=5+tier%2;
+      for(let ai=0;ai<arms;ai++) {
+        const ang=ai*TAU/arms+tier*.45;
+        const p0=w.V(bx,ty,bz),p1=w.V(bx+Math.cos(ang)*spread,ty+.32+rBang()*.25,bz+Math.sin(ang)*spread);
+        segment(p0,p1,.11-tier*.015,0x674630);
+        for(let sub=0;sub<14;sub++) {
+          const t=.42+rBang()*.62,sa=ang+(rBang()-.5)*1.1,off=(rBang()-.5)*1.15;
+          const lp=p0.clone().lerp(p1,t).add(w.V(Math.cos(sa)*off,.08+(rBang()-.5)*.3,Math.sin(sa)*off));
+          const q=new T.Quaternion().setFromEuler(new T.Euler((rBang()-.5)*.5,rBang()*TAU,(rBang()-.5)*.5));
+          leafList.push({p:lp,q,s:.44+rBang()*.2,c:[0x2f6a31,0x49813b,0x6c963d,0xb26d35][Math.floor(rBang()*4)]});
+        }
+      }
+    }
   }
   const branchGeo=w.own(new T.CylinderGeometry(.58,1,1,10,1)),up=w.V(0,1,0),obj=new T.Object3D();
   w.treeCount=trees.length;w.branchCount=branches.length+roots.length;
@@ -188,7 +211,7 @@ export function buildAvenue(w) {
     w.root.add(mesh);return mesh;
   }
   const leafMesh=instances(leafList,()=>organicLeaf(T,'leaf'),leafMat,(d,v)=>{
-    d.position.copy(v.p);d.quaternion.copy(v.q);d.rotateZ(Math.sin(v.p.x*3+v.p.z)*.32);d.scale.set(v.s*.64,v.s*2.45,v.s*.22);
+    d.position.copy(v.p);d.quaternion.copy(v.q);d.rotateZ(Math.sin(v.p.x*3+v.p.z)*.32);d.scale.set(v.s*.76,v.s*2.75,v.s*.25);
   });
   const petalMesh=instances(petalList,()=>organicLeaf(T,'flower'),flowerMat,(d,v)=>{
     d.position.copy(v.p);d.quaternion.copy(v.q);d.scale.set(v.s*1.35,v.s*2.25,v.s*.3);

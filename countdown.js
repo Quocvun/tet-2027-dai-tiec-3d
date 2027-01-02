@@ -309,12 +309,13 @@ export class Countdown3D {
     const scale=Math.min(width*.79/this.bounds.x,height*.36/this.bounds.y);
     const enter=reduced?1:.84+.16*smooth(frame.age/.16);
     const beatPunch=reduced?0:Math.sin(Math.min(1,frame.age/.25)*Math.PI)*.04;
-    const celScale=frame.final&&!reduced?1+.045*Math.sin(frame.age*2.2):1;
+    const outroZoom=frame.final&&!reduced?smooth((frame.age-8.8)/1.2):0;
+    const celScale=frame.final&&!reduced?(1+.045*Math.sin(frame.age*2.2)+outroZoom*.65):1;
     this.number.scale.setScalar(scale*(enter+beatPunch)*celScale);
     this.number.rotation.y=reduced?0:frame.final?Math.sin(frame.age*.9)*.18:Math.sin(elapsed*.7)*.05;
-    this.number.position.y=frame.final&&!reduced?Math.sin(frame.age*1.6)*.18:0;
+    this.number.position.set(0,frame.final&&!reduced?Math.sin(frame.age*1.6)*.18:0,outroZoom*7.5);
     const p=reduced?0:frame.progress;
-    this.gold.opacity=1-smooth(p/.64);
+    this.gold.opacity=(1-smooth(p/.64))*(1-outroZoom*.88);
     this.gold.emissiveIntensity=frame.final?.42+.22*Math.sin(frame.age*3.1):.25;
     this.mesh.visible=this.gold.opacity>.015;
     this.dust.visible=p>0;

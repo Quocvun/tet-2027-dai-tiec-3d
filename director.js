@@ -44,7 +44,12 @@ export class FestivalDirector {
     const point=e=>{
       this.look={x:(e.clientX/innerWidth-.5)*2,y:(.5-e.clientY/innerHeight)*2};
       if(this.phase!=='playing'||this.transitioning||e.target?.closest?.('button,input,textarea,form,a')) return;
-      this.state.pointer(e.clientX/innerWidth,e.clientY/innerHeight,e.type==='pointerdown');
+      const nx=e.clientX/innerWidth,ny=e.clientY/innerHeight;
+      if(this.id==='lanterns'&&e.type==='pointerdown') {
+        this.visual?.touchLantern?.(nx,ny);
+        return;
+      }
+      this.state.pointer(nx,ny,e.type==='pointerdown');
     };
     addEventListener('pointermove',point);addEventListener('pointerdown',point);
     for(const type of ['keydown','keyup']) addEventListener(type,e=>{
@@ -128,12 +133,12 @@ export class FestivalDirector {
       const wishHold=this.id==='lanterns'&&this.wishHold;
       const tr=this.transitioning;
       if(tr) {
-        const tdt=Math.min(Math.max(raw,0),.25);
-        tr.t+=tdt;const p=clamp(tr.t/.72),cover=smooth(p<.5?p*2:(1-p)*2),css=document.documentElement.style;
+        const tdt=Math.min(Math.max(raw,0),.12);
+        tr.t+=tdt;const p=clamp(tr.t/.46),cover=smooth(p<.5?p*2:(1-p)*2),css=document.documentElement.style;
         css.setProperty('--wipe-cover',String(cover));css.setProperty('--iris-radius',(cover*83)+'vmax');
-        css.setProperty('--iris-strength',String(cover));css.setProperty('--iris-angle',((p-.5)*80)+'deg');
+        css.setProperty('--iris-strength',String(cover));css.setProperty('--iris-angle',((p-.5)*68)+'deg');
         css.setProperty('--wipe-progress',String(p));
-        if(p>=.5&&!tr.switched){tr.switched=true;this.switchTo(tr.to);}
+        if(p>=.5&&!tr.switched){tr.switched=true;this.switchTo(tr.to);this.last=0;}
         if(p>=1) {
           css.setProperty('--wipe-cover','0');css.setProperty('--iris-strength','0');
           this.transitioning=null;this.phase='playing';
@@ -153,7 +158,7 @@ export class FestivalDirector {
           if(!this.paused)this.state.tick(dt);
           this.publishHud();
           const i=STAGES.findIndex(s=>s[0]===this.id);
-          if(i>=0&&i<STAGES.length-1&&this.state.t>=STAGES[i][1])this.transition(STAGES[i+1][0]);
+          if(i>=0&&i<STAGES.length-1&&!this.state.awaitingStart&&this.state.t>=STAGES[i][1])this.transition(STAGES[i+1][0]);
         }
       }
       if(this.id==='intro')this.introVisual?.update(this.time,this.look,this.reduced.matches);
@@ -204,6 +209,8 @@ export class FestivalDirector {
     this.audio.setMood('intro');this.status('ready');
   }
   spin(){if(!this.transitioning){this.state.startSpin();this.publishHud();}}
+  startGame(){if(!this.transitioning){this.state.startGame();this.publishHud();}}
+  skipGame(){if(!this.transitioning){this.nextStage();}}
   wish(text){if(!this.transitioning&&this.state.addWish(text)){this.publishHud();return true;}return false;}
   setWishHold(value){this.wishHold=!!value;}
   showWishForm(){if(this.id==='closing'&&!this.transitioning)this.transition('end');}

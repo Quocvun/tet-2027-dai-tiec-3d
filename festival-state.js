@@ -41,6 +41,7 @@ export class FestivalState {
   setMode(mode){if(Object.hasOwn(MODES,mode))this.mode=mode;}
   enter(id) {
     this.id=id;this.t=0;this.note='';this.noteUntil=0;this.nextSpawn=id==='catch'?.12:0;this.items=[];this.basket=.5;this.basketVel=0;this.feverUntil=0;this.caughtCoins=0;this.caughtEnvelopes=0;this.caughtBlossoms=0;
+    this.awaitingStart=['catch','pigs','race','wheel'].includes(id);
     this.pigs=[];this.pigCombo=0;this.pigComboUntil=0;this.lastHitPigIndex=-1;this.lastHitAt=-10;
     this.spin=null;this.prize='';this.burst=null;this.won=false;this.winUntil=0;this.keys.clear();
     if(id==='pigs')for(let i=0;i<9;i++)this.pigs.push({i,until:0,gold:false,up:false});
@@ -48,6 +49,12 @@ export class FestivalState {
       boost:0,slow:0,finished:false,finishTime:0,score:0,lastGateAt:-10,lastLogAt:-10,
       rivals:[{lane:-.72,dist:8,speed:21.4},{lane:.72,dist:4,speed:22.1}]};
     if(id==='awards'){this.total=this.catchScore+this.pigScore+this.raceScore+this.wheelScore;this.saveScore();}
+  }
+  startGame() {
+    if(!this.awaitingStart)return;
+    this.awaitingStart=false;this.t=0;
+    if(this.id==='catch')this.nextSpawn=.08;
+    if(this.id==='pigs')this.nextSpawn=.1;
   }
   saveScore() {
     let board=[];const key='tet2027-scores-'+this.mode;
@@ -76,6 +83,7 @@ export class FestivalState {
     this.results[id]={score,won:this.won,mode:this.mode};
   }
   pointer(x,y,down=false) {
+    if(this.awaitingStart)return;
     x=clamp(x);y=clamp(y);
     if(this.id==='catch')this.basket=Math.max(this.basketHalf,Math.min(1-this.basketHalf,x));
     if(this.id==='race')this.race.target=limit((x-.5)*3);
@@ -100,6 +108,10 @@ export class FestivalState {
     this.emitBurst(p.gold?'gold':'hit',this.lastHit.x,this.lastHit.y);this.effect('pig');this.checkWin();
   }
   key(key,down) {
+    if(this.awaitingStart) {
+      if(down&&(key===' '||key==='Enter'))this.startGame();
+      return;
+    }
     if(down)this.keys.add(key);else this.keys.delete(key);
     if(!down)return;
     if(this.id==='pigs'&&/^[1-9]$/.test(key))this.hitPig(this.pigs[Number(key)-1]);
@@ -147,6 +159,7 @@ export class FestivalState {
     this.raceScore=r.score+Math.floor(Math.min(r.distance,RACE_LENGTH)/20);
   }
   tick(dt) {
+    if(this.awaitingStart)return;
     this.t+=dt;
     if(this.id==='catch') {
       const prevBasket=this.basket;
@@ -211,7 +224,7 @@ export class FestivalState {
   hud() {
     const timed=['catch','pigs','race','wheel'].includes(this.id);
     return {
-      id:this.id,line:this.id==='mc'?LINES[Math.min(LINES.length-1,Math.floor(this.t/(16/LINES.length)))]:'',
+      id:this.id,awaitingStart:this.awaitingStart,line:this.id==='mc'?LINES[Math.min(LINES.length-1,Math.floor(this.t/(16/LINES.length)))]:'',
       seconds:timed?Math.max(0,Math.ceil(this.duration-this.t)):0,
       score:this.id==='catch'?this.catchScore:this.id==='pigs'?this.pigScore:this.id==='race'?this.raceScore:this.total,
       combo:this.combo,fever:this.t<this.feverUntil,pigCombo:this.pigCombo,note:this.t<this.noteUntil?this.note:'',prize:this.prize,spinning:!!this.spin&&!this.spin.done,

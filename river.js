@@ -1,24 +1,35 @@
 const clamp=x=>Math.max(0,Math.min(1,x));
 const smooth=x=>{x=clamp(x);return x*x*(3-2*x);};
 const TAU=Math.PI*2;
-export const RIVER_DURATION=32;
+export const RIVER_DURATION=20;
+// Dòng chảy chính: mọi số hạng có (-t*k) nhân hệ số dương theo x => sóng TrÔI từ trái sang phải.
 export function riverWave(x,z,t) {
   return (
-    Math.sin(x*.22+z*.35+t*1.65)*.085+
-    Math.cos(x*.41-z*.28+t*1.25)*.055+
-    Math.sin(z*.62-t*2.1)*.045
+    Math.sin(x*.19-t*1.55+z*.16)*.16+
+    Math.cos(x*.34-t*2.2-z*.2)*.085+
+    Math.sin(x*.68-t*3.05+z*.36)*.05+
+    Math.sin(x*.09-t*.72)*.11+
+    Math.cos((x*.5+z*.62)-t*1.9)*.035
   );
+}
+// Độ dốc cục bộ, dùng cho pitch/roll thuyền.
+export function riverSlope(x,z,t) {
+  const e=.5;
+  return {
+    dx:(riverWave(x+e,z,t)-riverWave(x-e,z,t))/(2*e),
+    dz:(riverWave(x,z+e,t)-riverWave(x,z-e,t))/(2*e)
+  };
 }
 function eventsFor(rand) {
   const palette=[0xffb43c,0xff3b6b,0x49c6ff,0xffe074,0xd07aff,0x42f5b3,0xff6b3d];
-  const times=[.15,.95,1.7,2.45,3.2,3.95,4.65,5.4,6.1,6.85,7.55,8.25,8.95,
-    9.65,10.3,10.95,11.6,12.25,12.9,13.55,14.2,14.85,15.5,16.15,16.8,17.45,18.1,18.75,
-    19.35,19.95,20.55,21.15,21.7,22.25,22.8,23.35,23.9,24.45,25.0,25.5,26.0,26.5,27.0,27.5,28.0,28.5,29.0,29.5];
+  const times=[.1,.75,1.4,2.05,2.7,3.35,4.0,4.65,5.3,5.95,6.6,7.25,7.9,8.55,
+    9.2,9.85,10.5,11.15,11.8,12.45,13.1,13.75,14.4,15.05,15.7,16.35,17.0,17.65,18.3,18.95,
+    19.6,20.2,20.8,21.4,22.0,22.6,23.2,23.8,24.4];
   return times.map((start,i)=>{
-    const side=i%2?1:-1,x=i%5===0?(rand()-.5)*14:side*(7+rand()*15);
-    return {start,rise:.78+rand()*.36,x,y:13.5+rand()*6.5,z:-25-rand()*11,
+    const side=i%2?1:-1,x=i%5===0?(rand()-.5)*16:side*(6+rand()*16);
+    return {start,rise:.72+rand()*.32,x,y:14.2+rand()*7.2,z:-24-rand()*11,
       kind:i%6,tint:palette[i%palette.length],coreTint:palette[(i+3)%palette.length],
-      tilt:(rand()-.5)*1.1,scale:1.15+rand()*.45};
+      tilt:(rand()-.5)*1.2,scale:1.28+rand()*.52};
   });
 }
 
@@ -88,10 +99,12 @@ export const waterShader={
     'void main(){',
     'vec3 p=position;',
     'vec4 wp=modelMatrix*vec4(p,1.0);',
-    'float w1=sin(wp.x*.22+wp.z*.35+uTime*1.65)*.085;',
-    'float w2=cos(wp.x*.41-wp.z*.28+uTime*1.25)*.055;',
-    'float w3=sin(wp.z*.62-uTime*2.1)*.045;',
-    'float h=w1+w2+w3;',
+    'float w1=sin(wp.x*.19-uTime*1.55+wp.z*.16)*.16;',
+    'float w2=cos(wp.x*.34-uTime*2.2-wp.z*.2)*.085;',
+    'float w3=sin(wp.x*.68-uTime*3.05+wp.z*.36)*.05;',
+    'float w4=sin(wp.x*.09-uTime*.72)*.11;',
+    'float w5=cos((wp.x*.5+wp.z*.62)-uTime*1.9)*.035;',
+    'float h=w1+w2+w3+w4+w5;',
     'p.z+=h;',
     'vCrest=h;',
     'vReflect=textureMatrix*vec4(p,1.0);',
@@ -104,23 +117,24 @@ export const waterShader={
     'varying vec4 vReflect; varying vec3 vWorld; varying float vCrest;',
     'void main(){',
     'vec2 p=vWorld.xz; float t=uTime;',
-    'vec2 flow=p+vec2(t*.38,t*.55);',
-    'float a=sin(flow.x*1.8+flow.y*3.7+t*1.4);',
-    'float b=sin(flow.x*4.3-flow.y*2.1-t*1.1);',
-    'float c=sin(p.x*.62+p.y*1.3+t*.85);',
-    'float d=sin(flow.x*8.1+flow.y*5.2+t*2.1);',
+    'vec2 flow=p-vec2(t*1.15,sin(t*.45+p.x*.15)*.12);',
+    'float a=sin(flow.x*1.9+flow.y*3.4-t*1.8);',
+    'float b=sin(flow.x*4.4-flow.y*2.3-t*2.4);',
+    'float c=sin(p.x*.55-t*1.4+p.y*1.2);',
+    'float d=sin(flow.x*8.2+flow.y*4.8-t*2.9);',
     'float dist=length(cameraPosition-vWorld);',
     'vec2 uv=vReflect.xy/vReflect.w;',
-    'float fade=clamp(22.0/dist,.18,1.0);',
-    'uv+=vec2(a*.0028+b*.0017,c*.0048+a*.0028+b*.0018+d*.0011)*fade;',
+    'float fade=clamp(24.0/dist,.18,1.0);',
+    'uv+=vec2(a*.0032+b*.0020,c*.0052+a*.0030+b*.0020+d*.0012)*fade;',
     'float valid=smoothstep(0.0,.035,uv.x)*smoothstep(0.0,.035,1.0-uv.x)*smoothstep(0.0,.035,uv.y)*smoothstep(0.0,.035,1.0-uv.y);',
     'vec3 reflection=texture2D(tDiffuse,clamp(uv,.001,.999)).rgb;',
     'vec3 viewDir=normalize(cameraPosition-vWorld);',
     'float fres=pow(1.0-clamp(viewDir.y,0.0,1.0),1.85);',
-    'vec3 deep=vec3(.008,.032,.052)*(1.0+.18*c+vCrest*1.4);',
-    'float glint=pow(max(0.0,a*.35+b*.25+c*.4),10.0)*.024;',
-    'float foam=smoothstep(.11,.18,vCrest)*.045;',
-    'gl_FragColor=vec4(mix(deep,reflection,(.40+.55*fres)*valid)+vec3(.78,.48,.20)*glint+vec3(.6,.75,.85)*foam,1.0);',
+    'vec3 deep=vec3(.009,.036,.060)*(1.0+.22*c+vCrest*1.8);',
+    'float glint=pow(max(0.0,a*.35+b*.25+c*.4),9.0)*.032;',
+    'float streak=sin(flow.x*.62-flow.y*7.0-t*.9)*sin(flow.x*1.7+t*1.3);',
+    'float foam=smoothstep(.10,.20,vCrest)*.09+smoothstep(.55,.95,streak)*smoothstep(.05,.16,vCrest)*.08;',
+    'gl_FragColor=vec4(mix(deep,reflection,(.40+.55*fres)*valid)+vec3(.78,.48,.20)*glint+vec3(.72,.85,.95)*foam,1.0);',
     '#include <tonemapping_fragment>',
     '#include <colorspace_fragment>',
     '}'
@@ -145,43 +159,63 @@ export class River3D {
     space.renderer.shadowMap.type=T.PCFSoftShadowMap;
     space.renderer.shadowMap.autoUpdate=false;space.renderer.shadowMap.needsUpdate=true;
     this.glow=this.own(glowTexture(T));this.smokeMap=this.own(smokeTexture(T));
+    // Dải bọt hình chữ V: hẹp ở lái, xoè rộng và mờ dần về phía sau (trục -X).
+    const wp=[],wu=[],wi=[];
+    for(let i=0;i<=14;i++) {
+      const u=i/14,x=-u*3.6,half=.1+u*u*.95,y=-.95+u*.02;
+      wp.push(x,y,-half,x,y,half);wu.push(u,0,u,0);
+      if(i<14) {const a=i*2;wi.push(a,a+2,a+1,a+1,a+2,a+3);}
+    }
+    this.wakeGeo=this.own(new T.BufferGeometry());
+    this.wakeGeo.setAttribute('position',new T.Float32BufferAttribute(wp,3));
+    this.wakeGeo.setAttribute('uv',new T.Float32BufferAttribute(wu,2));
+    this.wakeGeo.setIndex(wi);
     this.environment();
     this.lights();this.city();this.bridge();this.spectators();this.water();this.makeBoats();
     this.fireMaterial=this.own(new T.ShaderMaterial({
-      uniforms:{uAge:{value:0},uLife:{value:3.2},uRatio:{value:1},uTint:{value:new T.Color()},uCoreTint:{value:new T.Color()},uKind:{value:0}},
+      uniforms:{uAge:{value:0},uLife:{value:3.2},uRatio:{value:1},uTint:{value:new T.Color()},uCoreTint:{value:new T.Color()},uKind:{value:0},uSpread:{value:1},uWind:{value:new T.Vector2(.42,.06)}},
       transparent:true,depthWrite:false,blending:T.AdditiveBlending,
       vertexShader:[
-        'attribute float aSeed; attribute float aLag; attribute float aLayer;',
-        'uniform float uAge,uLife,uRatio,uKind;',
-        'varying float vAlpha; varying float vHeat; varying float vLayer;',
+        'attribute float aSeed; attribute float aLag; attribute float aLayer; attribute float aKind;',
+        'uniform float uAge,uLife,uRatio,uKind,uSpread;',
+        'uniform vec2 uWind;',
+        'varying float vAlpha; varying float vHeat; varying float vLayer; varying float vKind;',
         'void main(){',
         'float t=max(0.0,uAge-aLag);',
-        'float life=uLife*(.75+.32*aSeed);',
+        'float life=uLife*(.72+.36*aSeed)*mix(1.0,.58,aKind);',
         'float p=clamp(t/life,0.0,1.0);',
-        'float drag=uKind==3.0?0.32:0.46;',
+        // willow rơi lâu & nặng hạt; crackle cháy nhanh rồi tắt hẳn
+        'float drag=mix(uKind==3.0?0.30:0.46,1.45,aKind);',
         'float travel=(1.0-exp(-drag*t))/drag;',
-        'vec3 q=position*travel;',
-        'float grav=uKind==3.0?5.8:4.2;',
+        'vec3 q=position*travel*uSpread;',
+        'float grav=mix(uKind==3.0?5.8:4.2,1.2,aKind);',
         'q.y-=grav*t*t*(.55+.35*step(1.5,uKind));',
-        'q.x+=.18*t*t;',
+        'q.xz+=uWind*t*t*(.55+.45*aSeed);',
+        // nhịp "nở" đầu tiên: vỏ pháo phồng lên rồi mới rơi
+        'q.y+=exp(-t*8.0)*.6*uSpread;',
         'vec4 mv=modelViewMatrix*vec4(q,1.0);',
         'gl_Position=projectionMatrix*mv;',
-        'float sz=(4.2+5.4*aSeed)*(1.0-p*.42)*(1.0-aLag*1.6);',
-        'gl_PointSize=clamp(sz*uRatio*82.0/max(10.0,-mv.z),2.6,24.0);',
-        'float flicker=0.68+0.32*sin(t*26.0+aSeed*91.0);',
-        'vAlpha=step(aLag,uAge)*(1.0-smoothstep(.42,1.0,p))*flicker*(1.0-aLag*1.5);',
+        'float bloom=1.0-exp(-t*12.0);',
+        'float sz=(5.6+7.8*aSeed)*mix(1.0,.32,p)*bloom*(1.0-aLag*1.2);',
+        'gl_PointSize=clamp(sz*uRatio*132.0/max(9.0,-mv.z),2.0,46.0);',
+        'float strobe=.35+.65*abs(sin(t*46.0+aSeed*160.0));',
+        'float flicker=mix(0.72+0.28*sin(t*22.0+aSeed*91.0),strobe,aKind);',
+        'vAlpha=step(aLag,uAge)*(1.0-smoothstep(.32,1.0,p))*flicker*(1.0-aLag*1.2);',
         'vHeat=1.0-p;',
-        'vLayer=aLayer;',
+        'vLayer=aLayer;vKind=aKind;',
         '}'
       ].join('\n'),
       fragmentShader:[
-        'uniform vec3 uTint,uCoreTint; varying float vAlpha,vHeat,vLayer;',
+        'uniform vec3 uTint,uCoreTint; varying float vAlpha,vHeat,vLayer,vKind;',
         'void main(){',
         'float r=length(gl_PointCoord-.5);',
-        'float a=exp(-r*r*20.0)*(1.0-smoothstep(.38,.5,r))*vAlpha;',
+        'float core=exp(-r*r*26.0),halo=exp(-r*r*7.0)*.4;',
+        'float a=(core+halo)*(1.0-smoothstep(.32,.5,r))*vAlpha;',
         'vec3 base=mix(uTint,uCoreTint,vLayer);',
-        'vec3 col=mix(base,vec3(1.0,.94,.72),pow(vHeat,2.4)*.48);',
-        'gl_FragColor=vec4(col*1.75,a);',
+        // trắng nóng -> màu pháo -> than đỏ sắp tắt, đúng thứ tự nổ ngoài đời
+        'vec3 col=mix(mix(vec3(.40,.085,.02),base,smoothstep(.0,.36,vHeat)),vec3(1.0,.965,.84),pow(smoothstep(.6,1.0,vHeat),1.5));',
+        'col=mix(col,vec3(1.0,.98,.92),vKind*.45);',
+        'gl_FragColor=vec4(col*(1.95+vKind*1.5),a);',
         '#include <tonemapping_fragment>',
         '#include <colorspace_fragment>',
         '}'
@@ -407,7 +441,7 @@ export class River3D {
     }
   }
   spectators() {
-    const T=this.T,count=this.space.quality===0?16:this.space.quality===1?26:36;
+    const T=this.T,count=this.space.quality===0?20:this.space.quality===1?32:44;
     const deck=this.own(new T.MeshPhysicalMaterial({color:0x3c4148,metalness:.2,roughness:.54,clearcoat:.22}));
     const edge=this.own(new T.MeshStandardMaterial({color:0xb88f58,metalness:.66,roughness:.28,emissive:0x38200d,emissiveIntensity:.45}));
     for(const side of [-1,1]) {
@@ -415,19 +449,21 @@ export class River3D {
       this.mesh(new T.BoxGeometry(.09,.09,28),edge,side*7.3,.14,-22);
       this.mesh(new T.BoxGeometry(.09,.09,28),edge,side*15.7,.14,-22);
     }
-    const body=this.own(new T.MeshStandardMaterial({color:0xffffff,roughness:.76,emissive:0x342519,emissiveIntensity:.34}));
-    const skin=this.own(new T.MeshStandardMaterial({color:0xffffff,roughness:.7,emissive:0x38251b,emissiveIntensity:.24}));
-    const hair=this.own(new T.MeshStandardMaterial({color:0xffffff,roughness:.84,emissive:0x241a16,emissiveIntensity:.18}));
-    const legs=this.own(new T.MeshStandardMaterial({color:0xffffff,roughness:.8,emissive:0x272019,emissiveIntensity:.22}));
-    const darkMat=this.own(new T.MeshStandardMaterial({color:0x1b1518,roughness:.45}));
+    const body=this.own(new T.MeshStandardMaterial({color:0xffffff,roughness:.74,emissive:0x3c281a,emissiveIntensity:.42}));
+    const skin=this.own(new T.MeshStandardMaterial({color:0xffffff,roughness:.66,emissive:0x4a3122,emissiveIntensity:.38}));
+    const hair=this.own(new T.MeshStandardMaterial({color:0xffffff,roughness:.84,emissive:0x241a16,emissiveIntensity:.22}));
+    const legs=this.own(new T.MeshStandardMaterial({color:0xffffff,roughness:.8,emissive:0x272019,emissiveIntensity:.26}));
+    const hatMat=this.own(new T.MeshStandardMaterial({color:0xd8aa5c,roughness:.72,emissive:0x3b270d,emissiveIntensity:.24}));
+    const darkMat=this.own(new T.MeshStandardMaterial({color:0x1b1518,roughness:.4}));
     const whiteMat=this.own(new T.MeshBasicMaterial({color:0xfff9ee}));
-    const lipMat=this.own(new T.MeshStandardMaterial({color:0xc95a5e,roughness:.55}));
-    const bodyGeo=this.own(new T.CapsuleGeometry(.17,.48,4,8));
+    const lipMat=this.own(new T.MeshStandardMaterial({color:0xd15d62,roughness:.52}));
+    const bodyGeo=this.own(new T.CapsuleGeometry(.18,.50,4,8));
     const headGeo=this.own(new T.SphereGeometry(1,14,10));
-    const armGeo=this.own(new T.CapsuleGeometry(.052,.32,3,7));
-    const legGeo=this.own(new T.CapsuleGeometry(.068,.34,3,7));
+    const armGeo=this.own(new T.CapsuleGeometry(.055,.34,3,7));
+    const legGeo=this.own(new T.CapsuleGeometry(.07,.35,3,7));
+    const hatGeo=this.own(new T.ConeGeometry(.24,.13,16));
     const palettes=[0xb82936,0x2e5c8a,0xd49635,0x3c7d68,0x824478,0x2d7b85,0xe0ba74,0x495370];
-    const skinTones=[0xf4cb9f,0xe0a57f,0xe9b68c,0xb87e5d];
+    const skinTones=[0xf4cb9f,0xe0a57f,0xe9b68c,0xc98c68];
     const hairTones=[0x1f1918,0x3b2a20,0x1d2229,0x4b382e];
     const legTones=[0x2c3040,0x473a32,0x2c4b43,0x3c3e4d];
     const make=(geo,mat)=>{const m=new T.InstancedMesh(geo,mat,count);m.frustumCulled=false;this.root.add(m);return m;};
@@ -435,6 +471,7 @@ export class River3D {
       body:make(bodyGeo,body),
       head:make(headGeo,skin),
       hair:make(headGeo,hair),
+      hat:make(hatGeo,hatMat),
       earL:make(headGeo,skin),
       earR:make(headGeo,skin),
       nose:make(headGeo,skin),
@@ -447,18 +484,21 @@ export class River3D {
       mouth:make(headGeo,lipMat),
       handL:make(headGeo,skin),
       handR:make(headGeo,skin),
+      shoeL:make(headGeo,darkMat),
+      shoeR:make(headGeo,darkMat),
       leftArm:make(armGeo,body),
       rightArm:make(armGeo,body),
       leftLeg:make(legGeo,legs),
       rightLeg:make(legGeo,legs)
     };
-    const lane=[-13,-11.2,-9.5,-8.1,8.1,9.5,11.2,13];
+    const lane=[-13,-11.2,-9.5,-8.1,8.1,9.5,11.2,13,18,22,26];
     for(let i=0;i<count;i++) {
-      const laneIndex=i%lane.length,group=Math.floor(i/lane.length),spread=(group-(Math.ceil(count/lane.length)-1)/2)*.36;
+      const laneIndex=i%lane.length,group=Math.floor(i/lane.length),spread=(group-(Math.ceil(count/lane.length)-1)/2)*.38;
       const x=lane[laneIndex]+spread;
+      const onBridge=lane[laneIndex]>=17;
       const side=x<0?-1:1;
-      const p={x,side,startZ:-33+(laneIndex%2)*.4,endZ:-12.2-(laneIndex%4)*1.15,
-        start:.15+(i%10)*.18,phase:i*2.39996,yaw:-side*.52+(i%3-1)*.18};
+      const p={x,side,onBridge,startZ:onBridge?-27.6:-33+(laneIndex%2)*.4,endZ:onBridge?-27.6:-11.8-(laneIndex%4)*1.15,
+        start:.12+(i%10)*.16,phase:i*2.39996,yaw:onBridge?(i%3-1)*.25:-side*.45+(i%3-1)*.18,hasHat:i%3===0};
       this.crowdPeople.push(p);
       this.crowdMeshes.body.setColorAt(i,new T.Color(palettes[i%palettes.length]));
       this.crowdMeshes.leftArm.setColorAt(i,new T.Color(palettes[i%palettes.length]));
@@ -487,24 +527,24 @@ export class River3D {
     };
     this.animateCrowd=(t,motion)=>{
       for(let i=0;i<count;i++) {
-        const p=this.crowdPeople[i],walk=smooth((t-p.start)/2.5),cheer=smooth((t-p.start-1.9)/.75);
+        const p=this.crowdPeople[i],walk=smooth((t-p.start)/2.2),cheer=smooth((t-p.start-1.6)/.7);
         const z=p.startZ+(p.endZ-p.startZ)*walk,step=motion?Math.sin(t*7.4+p.phase)*.34*(1-cheer):0;
-        const armWave=motion?Math.sin(t*3.9+p.phase)*.38:0;
+        const armWave=motion?Math.sin(t*4.2+p.phase)*.44:0;
         const bob=motion?Math.abs(Math.sin(t*7.4+p.phase))*.045*(1-cheer)+
-          cheer*(.035+Math.abs(Math.sin(t*4.2+p.phase))*.055):0;
-        const base=.25+bob,lean=motion?Math.sin(t*2.1+p.phase)*(.025+cheer*.055):0;
-        const bodyYaw=p.yaw+(motion?Math.sin(t*.8+p.phase)*.09:0);
-        put(this.crowdMeshes.body,i,p.x,base+.83,z,1.08,1.28,.95,lean,0,bodyYaw);
+          cheer*(.04+Math.abs(Math.sin(t*4.8+p.phase))*.065):0;
+        const base=(p.onBridge?.46:.25)+bob,lean=motion?Math.sin(t*2.1+p.phase)*(.025+cheer*.06):0;
+        const bodyYaw=p.yaw+(motion?Math.sin(t*.9+p.phase)*.11:0);
+        put(this.crowdMeshes.body,i,p.x,base+.84,z,1.12,1.32,.98,lean,0,bodyYaw);
 
-        // Articulated human head looking up toward the sky fireworks
-        const lookUp=-.32*cheer+(motion?Math.sin(t*2.4+p.phase)*.05:0);
-        const headYaw=bodyYaw+(motion?Math.sin(t*.9+p.phase)*.18:0);
-        headObj.position.set(p.x,base+1.51,z);
+        const lookUp=-.36*cheer+(motion?Math.sin(t*2.4+p.phase)*.05:0);
+        const headYaw=bodyYaw+(motion?Math.sin(t*.9+p.phase)*.20:0);
+        headObj.position.set(p.x,base+1.54,z);
         headObj.rotation.set(lookUp,headYaw,motion?Math.sin(t*2.6+p.phase)*.055:0);
-        headObj.scale.set(1,1,1);
+        headObj.scale.set(1.06,1.06,1.06);
         headObj.updateMatrix();
         putOnHead(this.crowdMeshes.head,i,0,0,0,.20,.23,.19);
         putOnHead(this.crowdMeshes.hair,i,0,.095,-.02,.205,.15,.195);
+        putOnHead(this.crowdMeshes.hat,i,0,.20,-.01,p.hasHat?1:0,p.hasHat?1:0,p.hasHat?1:0);
         putOnHead(this.crowdMeshes.earL,i,-.20,-.01,0,.04,.068,.035);
         putOnHead(this.crowdMeshes.earR,i,.20,-.01,0,.04,.068,.035);
         putOnHead(this.crowdMeshes.nose,i,0,-.015,.195,.028,.038,.032);
@@ -515,21 +555,23 @@ export class River3D {
         putOnHead(this.crowdMeshes.pupilR,i,.072,.042,.184,.018,.019*blink,.012);
         putOnHead(this.crowdMeshes.browL,i,-.072,.082,.178,.042,.01,.012,0,0,.08);
         putOnHead(this.crowdMeshes.browR,i,.072,.082,.178,.042,.01,.012,0,0,-.08);
-        const smile=.022+(cheer*.014*(motion?(.7+.3*Math.sin(t*5+p.phase)):1));
-        putOnHead(this.crowdMeshes.mouth,i,0,-.085,.176,.056,smile,.015);
+        const smile=.024+(cheer*.016*(motion?(.7+.3*Math.sin(t*5+p.phase)):1));
+        putOnHead(this.crowdMeshes.mouth,i,0,-.085,.176,.058,smile,.015);
 
         const cY=Math.cos(bodyYaw),sY=Math.sin(bodyYaw);
-        const left=-cheer*(1.12-armWave*.42)-(1-cheer)*(.14+step*.35);
-        const right=cheer*(1.18+armWave*.48)+(1-cheer)*(.12+step*.35);
+        const left=-cheer*(1.22-armWave*.45)-(1-cheer)*(.14+step*.35);
+        const right=cheer*(1.26+armWave*.5)-(1-cheer)*(.12+step*.35);
         const lax=p.x-.22*cY+Math.sin(left)*.16*cY,laz=z+.22*sY-Math.sin(left)*.16*sY;
         const rax=p.x+.22*cY+Math.sin(right)*.16*cY,raz=z-.22*sY-Math.sin(right)*.16*sY;
-        const lay=base+1.12-Math.cos(left)*.16,ray=base+1.12-Math.cos(right)*.16;
+        const lay=base+1.14-Math.cos(left)*.16,ray=base+1.14-Math.cos(right)*.16;
         put(this.crowdMeshes.leftArm,i,lax,lay,laz,1,1,1,left,0,bodyYaw);
         put(this.crowdMeshes.rightArm,i,rax,ray,raz,1,1,1,right,0,bodyYaw);
         put(this.crowdMeshes.handL,i,lax+Math.sin(left)*.18*cY,lay-Math.cos(left)*.18,laz-Math.sin(left)*.18*sY,.06,.06,.06);
         put(this.crowdMeshes.handR,i,rax+Math.sin(right)*.18*cY,ray-Math.cos(right)*.18,raz-Math.sin(right)*.18*sY,.06,.06,.06);
         put(this.crowdMeshes.leftLeg,i,p.x-.105*cY,base+.34,z+.105*sY,1,1,1,0,step,bodyYaw);
         put(this.crowdMeshes.rightLeg,i,p.x+.105*cY,base+.34,z-.105*sY,1,1,1,0,-step,bodyYaw);
+        put(this.crowdMeshes.shoeL,i,p.x-.105*cY,base+.04,z+.105*sY+.03,.08,.055,.12);
+        put(this.crowdMeshes.shoeR,i,p.x+.105*cY,base+.04,z-.105*sY+.03,.08,.055,.12);
       }
       for(const mesh of Object.values(this.crowdMeshes))mesh.instanceMatrix.needsUpdate=true;
     };
@@ -634,17 +676,22 @@ export class River3D {
         const glow=new T.Sprite(halo);glow.position.copy(lamp.position);glow.scale.set(1.35,1.35,1);boat.add(glow);
       }
       const leaves=new T.Mesh(sphere,leaf);leaves.scale.set(1.3,.09,.48);leaves.position.y=-.4;boat.add(leaves);
-      const wake=new T.LineBasicMaterial({color:0x84b8c3,transparent:true,opacity:.34,depthWrite:false});
-      this.own(wake);
-      for(let j=0;j<3;j++) {
-        const pts=[];
-        for(let k=0;k<=42;k++) {
-          const a=k*TAU/42;
-          pts.push(new T.Vector3(Math.cos(a)*(2.3+j*.7),-.96,Math.sin(a)*(.72+j*.24)));
-        }
-        const geo=this.own(new T.BufferGeometry().setFromPoints(pts));boat.add(new T.Line(geo,wake));
+      // Vệt bọt sau lái: dải chữ V xoè rộng dần, mờ dần, trôi ngược theo dòng nước.
+      const wakeMat=this.own(new T.MeshBasicMaterial({map:this.glow,color:0xcfeaf2,transparent:true,
+        opacity:.34,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide}));
+      const wakes=[];
+      for(const side of [-1,1]) {
+        const strip=new T.Mesh(this.wakeGeo,wakeMat);strip.scale.set(1,1,side);boat.add(strip);
+        wakes.push({mesh:strip,side});
       }
-      this.boats.push({group:boat,x:-21+b*13,z:-14+b*7.2,speed:.48+b*.12});
+      boat.userData.wakes=wakes;
+      const oars=[];
+      for(const side of [-1,1]) for(let oi=-1;oi<=1;oi+=2) {
+        const oar=new T.Mesh(this.own(new T.BoxGeometry(.05,.48,.12)),wood);
+        oar.position.set(oi*.55,-.65,side*.62);oar.rotation.x=side*.38;boat.add(oar);
+        oars.push({oar,side,oi});
+      }
+      this.boats.push({group:boat,oars,x:-34+b*17,z:-12+b*6.6,speed:2.45+b*.45});
     }
   }
   greeting(message,fontSize,pointScale) {
@@ -682,46 +729,48 @@ export class River3D {
     this.audio.launch?.(x/25);
   }
   explode(e,x) {
-    const T=this.T,n=[720,1200,1800][this.space.quality],lags=5,count=n*lags;
-    const vel=new Float32Array(count*3),seed=new Float32Array(count),lag=new Float32Array(count),layer=new Float32Array(count);
+    const T=this.T,n=[1100,1900,2800][this.space.quality],lags=6,count=n*lags;
+    const vel=new Float32Array(count*3),seed=new Float32Array(count),lag=new Float32Array(count),
+      layer=new Float32Array(count),crack=new Float32Array(count);
     const qEuler=new T.Euler(e.tilt||0,(this.rand()-.5)*.8,0);
     const vTmp=new T.Vector3();
+    const spread=.92+(e.scale||1.28)*.3;
     for(let i=0;i<n;i++) {
       const a=i*2.39996323,y=1-2*(i+.5)/n,r=Math.sqrt(1-y*y);
-      let vx=Math.cos(a)*r,vy=y,vz=Math.sin(a)*r,isInner=0;
-      if(e.kind===0&&i>n*.72) {
-        // Inner contrasting pistil core inside giant chrysanthemum
+      let vx=Math.cos(a)*r,vy=y,vz=Math.sin(a)*r,isInner=0,isCrack=0;
+      if(e.kind===0&&i>n*.68) {
         isInner=1;vx*=.48;vy*=.48;vz*=.48;
       } else if(e.kind===1) {
-        // Dual concentric 3D rings tilted in 3D space
-        const ringTwo=i>n*.62,q=i*TAU/(ringTwo?n*.38:n*.62),rad=ringTwo?.54:1.0;
-        isInner=ringTwo?1:0;
-        vTmp.set(Math.cos(q)*rad,(this.rand()-.5)*.08,Math.sin(q)*rad).applyEuler(qEuler);
+        const ringTwo=i>n*.58,q=i*TAU/(ringTwo?n*.42:n*.58),rad=ringTwo?.54:1.05;
+        isInner=ringTwo?1:0;isCrack=ringTwo?1:0;
+        vTmp.set(Math.cos(q)*rad,(this.rand()-.5)*.10,Math.sin(q)*rad).applyEuler(qEuler);
         vx=vTmp.x;vy=vTmp.y;vz=vTmp.z;
       } else if(e.kind===2) {
         const q=i*TAU/n;
         vx=Math.pow(Math.sin(q),3);
         vy=(13*Math.cos(q)-5*Math.cos(2*q)-2*Math.cos(3*q)-Math.cos(4*q))/16;
-        vz=(this.rand()-.5)*.22;
+        vz=(this.rand()-.5)*.28;
         isInner=i%4===0?1:0;
       } else if(e.kind===4) {
         const q=i*TAU/n,petal=.62+.38*Math.abs(Math.cos(q*5));
-        vTmp.set(Math.cos(q)*petal,Math.sin(q)*petal,(this.rand()-.5)*.26).applyEuler(qEuler);
+        vTmp.set(Math.cos(q)*petal,Math.sin(q)*petal,(this.rand()-.5)*.32).applyEuler(qEuler);
         vx=vTmp.x;vy=vTmp.y;vz=vTmp.z;
-        isInner=i>n*.75?1:0;
+        isInner=i>n*.72?1:0;isCrack=i%6===0?1:0;
       } else if(e.kind===5) {
-        // 12-frond palm + crackling tips
         const branch=i%12,ba=branch*TAU/12,be=(branch%3-1)*.45;
-        vx=Math.cos(ba)*Math.cos(be)+(this.rand()-.5)*.22;
-        vy=Math.sin(be)+.25+(this.rand()-.5)*.22;
-        vz=Math.sin(ba)*Math.cos(be)+(this.rand()-.5)*.22;
-        isInner=i%3===0?1:0;
+        vx=Math.cos(ba)*Math.cos(be)+(this.rand()-.5)*.24;
+        vy=Math.sin(be)+.25+(this.rand()-.5)*.24;
+        vz=Math.sin(ba)*Math.cos(be)+(this.rand()-.5)*.24;
+        isInner=i%3===0?1:0;isCrack=i%5===0?1:0;
       }
-      const baseSpeed=(e.kind===3?13.5:17.5)*(e.scale||1.15);
-      const speed=baseSpeed*(.76+this.rand()*.36),s=this.rand();
+      if(!isCrack&&this.rand()<.1)isCrack=1;
+      // Lớp vỏ trong cháy chậm hơn một nhịp -> pháo nổ hai tầng như ngoài đời.
+      const delay=isInner?.32+this.rand()*.12:0;
+      const baseSpeed=(e.kind===3?16.5:22.5)*(e.scale||1.28)*(isInner?.58:1);
+      const speed=baseSpeed*(.76+this.rand()*.38),s=this.rand();
       for(let j=0;j<lags;j++) {
         const k=i*lags+j;vel.set([vx*speed,vy*speed,vz*speed],k*3);
-        seed[k]=s;lag[k]=j*.045;layer[k]=isInner;
+        seed[k]=s;lag[k]=j*.042+delay;layer[k]=isInner;crack[k]=isCrack;
       }
     }
     const geo=new T.BufferGeometry();
@@ -729,26 +778,37 @@ export class River3D {
     geo.setAttribute('aSeed',new T.BufferAttribute(seed,1));
     geo.setAttribute('aLag',new T.BufferAttribute(lag,1));
     geo.setAttribute('aLayer',new T.BufferAttribute(layer,1));
-    const mat=this.fireMaterial.clone(),life=e.kind===3?3.8:3.1;
+    geo.setAttribute('aKind',new T.BufferAttribute(crack,1));
+    const mat=this.fireMaterial.clone(),life=e.kind===3?4.6:3.9;
     mat.uniforms.uLife.value=life;mat.uniforms.uTint.value.setHex(e.tint);
     mat.uniforms.uCoreTint.value.setHex(e.coreTint||0xffe48f);
     mat.uniforms.uKind.value=e.kind;mat.uniforms.uRatio.value=this.space.renderer.getPixelRatio();
+    mat.uniforms.uSpread.value=spread;
+    mat.uniforms.uWind.value.set(.34+this.rand()*.26,(this.rand()-.5)*.22);
     const pts=new T.Points(geo,mat);pts.position.set(x,e.y,e.z);pts.frustumCulled=false;this.root.add(pts);
-    this.dynamic.push({object:pts,start:e.start+e.rise,life:life*1.08+.22,dispose:()=>{geo.dispose();mat.dispose();}});
+    this.dynamic.push({object:pts,start:e.start+e.rise,life:life*1.12+.6,dispose:()=>{geo.dispose();mat.dispose();}});
+    // Vòng xung kích: quầng sáng xòe ra ngay khoảnh khắc nổ, rồi tan trong 0.35s.
+    this.shockwaves??=[];
+    this.shockGeo??=this.own(new T.RingGeometry(.62,1,64));
+    const shockMat=new T.MeshBasicMaterial({color:0xfff4d6,transparent:true,opacity:.5,
+      blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide});
+    const shock=new T.Mesh(this.shockGeo,shockMat);
+    shock.position.set(x,e.y,e.z);shock.lookAt(this.space.camera.position);this.root.add(shock);
+    this.shockwaves.push({object:shock,start:e.start+e.rise,base:2.6*(e.scale||1.28),dispose:()=>shockMat.dispose()});
     const flashMat=new T.SpriteMaterial({map:this.glow,color:e.tint,transparent:true,
       blending:T.AdditiveBlending,depthWrite:false});
     const flash=new T.Sprite(flashMat);flash.position.set(x,e.y,e.z);this.root.add(flash);
     this.flashes.push({object:flash,start:e.start+e.rise,dispose:()=>flashMat.dispose()});
-    for(let j=0;j<(this.space.quality>0?12:5);j++) {
+    for(let j=0;j<(this.space.quality>0?14:5);j++) {
       const tint=new T.Color(0x9b8399).lerp(new T.Color(e.tint),.24);
-      const sm=new T.SpriteMaterial({map:this.smokeMap,color:tint,rotation:this.rand()*TAU,transparent:true,opacity:.18,depthWrite:false});
-      const puff=new T.Sprite(sm);puff.position.set(x+(this.rand()-.5)*9,e.y+(this.rand()-.5)*5,e.z-1);
+      const sm=new T.SpriteMaterial({map:this.smokeMap,color:tint,rotation:this.rand()*TAU,transparent:true,opacity:.20,depthWrite:false});
+      const puff=new T.Sprite(sm);puff.position.set(x+(this.rand()-.5)*11,e.y+(this.rand()-.5)*6,e.z-1);
       this.root.add(puff);this.smoke.push({object:puff,start:e.start+e.rise,
-        dx:(this.rand()-.5)*.42,dy:.12+this.rand()*.14,phase:this.rand()*TAU,dispose:()=>sm.dispose()});
+        dx:.35+(this.rand()-.5)*.4,dy:.12+this.rand()*.14,phase:this.rand()*TAU,dispose:()=>sm.dispose()});
     }
     this.audio.firework(Math.hypot(x,e.y-4,e.z-22),x/25);
     const light=this.burstLights[this.lightIndex++%this.burstLights.length];
-    light.position.set(x,e.y,e.z);light.color.setHex(e.tint);light.intensity=220;
+    light.position.set(x,e.y,e.z);light.color.setHex(e.tint);light.intensity=340;
     light.userData.start=e.start+e.rise;
     this.lastBurst=e.start+e.rise;
   }
@@ -805,33 +865,54 @@ export class River3D {
       s.object.scale.setScalar(3.1+p*9.5);s.object.position.x+=dt*(s.dx+Math.sin(t*.72+s.phase)*.05);
       s.object.position.y+=dt*s.dy;s.object.material.opacity=.21*(1-p);
     }
-    for(const f of this.flashes) {
-      f.object.scale.setScalar(4+clamp((t-f.start)/.4)*10);
-    }
     for(let i=this.flashes.length-1;i>=0;i--) {
       const f=this.flashes[i],age=t-f.start,p=clamp(age/.42);
       if(p>=1) {this.root.remove(f.object);f.dispose();this.flashes.splice(i,1);continue;}
       f.object.scale.setScalar(4.5+p*11);f.object.material.opacity=(1-p)**2*.95;
     }
+    // Vòng xung kích xoè nhanh rồi tan, luôn xoay về phía máy quay.
+    for(let i=(this.shockwaves||[]).length-1;i>=0;i--) {
+      const s=this.shockwaves[i],age=t-s.start,p=clamp(age/.38);
+      if(p>=1) {this.root.remove(s.object);s.dispose();this.shockwaves.splice(i,1);continue;}
+      const k=1-Math.pow(1-p,3);
+      s.object.scale.setScalar(s.base*(.25+k*2.6));
+      s.object.material.opacity=.55*(1-p)*(1-p);
+      s.object.lookAt(c.position);
+    }
     for(const l of this.burstLights) {
       const age=t-(l.userData.start??-99);
-      l.intensity=age>=0&&age<.75?220*Math.pow(1-age/.75,2):0;
+      l.intensity=age>=0&&age<.85?340*Math.pow(1-age/.85,2):0;
     }
     const tm=motion?t:0;
     for(const b of this.boats) {
-      const limit=portrait?23:45,rawX=(b.x+tm*b.speed)*(portrait?.52:1);
+      const limit=portrait?26:48,rawX=(b.x+tm*b.speed)*(portrait?.62:1);
       const bx=((rawX+limit)%(limit*2))-limit;
-      const wh=riverWave(bx,b.z,tm);
-      const slopeX=(riverWave(bx+.5,b.z,tm)-riverWave(bx-.5,b.z,tm));
-      const slopeZ=(riverWave(bx,b.z+.5,tm)-riverWave(bx,b.z-.5,tm));
-      b.group.position.set(bx,wh-.04,b.z);
-      b.group.rotation.z=motion?slopeX*.85:0;
-      b.group.rotation.x=motion?-slopeZ*.75:0;
+      const ph=b.z*1.7+b.speed*2,{dx,dz}=riverSlope(bx,b.z,tm);
+      // Thân thuyền có quán tính: lăn/chúi/dâng trễ hơn mặt nước nên trông như đang nổi thật.
+      b.roll??=0;b.pitch??=0;b.heave??=0;
+      const k=Math.min(1,dt*6);
+      b.roll+=(dx*.95-b.roll)*k;b.pitch+=(-dz*.86-b.pitch)*k;
+      b.heave+=(riverWave(bx,b.z,tm)-b.heave)*Math.min(1,dt*7.5);
+      const stroke=Math.sin(tm*3.2+ph),kick=Math.max(0,Math.sin(tm*3.2+ph+.5));
+      b.group.position.set(bx,b.heave-.02+kick*.018,b.z+Math.sin(tm*.4+ph)*.55);
+      b.group.rotation.set(motion?b.pitch:0,motion?dx*.2+Math.sin(tm*.5+ph)*.05:0,motion?b.roll:0);
+      if(b.oars) for(const o of b.oars) {
+        const s=stroke*o.side;
+        o.oar.rotation.set(o.side*.34+s*.3,0,s*.42);
+        o.oar.position.y=-.65-Math.abs(s)*.06;
+      }
+      // Vệt bọt dài ra & đậm hơn khi chèo mạnh, rung nhẹ theo sóng.
+      const wk=b.group.userData?.wakes;
+      if(wk) for(const w of wk) {
+        const flow=motion?(.8+.35*Math.abs(stroke)+b.speed*.04):.4;
+        w.mesh.scale.set(flow,1,w.side*(.9+.2*Math.sin(tm*2.6+ph)));
+        w.mesh.material.opacity=.22+.16*motion*Math.abs(stroke);
+      }
     }
-    const txt=smooth((t-16)/1.4)*(1-smooth((t-23)/1.8));
+    const txt=smooth((t-13)/1.2)*(1-smooth((t-19)/1.4));
     this.text.material.opacity=txt;
     this.text.visible=txt>.005;
-    const year=smooth((t-23.2)/1.1)*(1-smooth((t-31.2)/1.1));
+    const year=smooth((t-19.2)/1.0)*(1-smooth((t-25.0)/1.0));
     this.year.material.opacity=year;this.year.visible=year>.005;
     this.dynamic.forEach(d=>d.object.visible=!reduced);
   }
@@ -844,7 +925,8 @@ export class River3D {
     for(const d of this.dynamic){this.root.remove(d.object);d.dispose();}
     for(const s of this.smoke){this.root.remove(s.object);s.dispose();}
     for(const f of this.flashes){this.root.remove(f.object);f.dispose();}
-    this.rockets=[];this.dynamic=[];this.smoke=[];this.flashes=[];
+    for(const s of (this.shockwaves||[])){this.root.remove(s.object);s.dispose();}
+    this.rockets=[];this.dynamic=[];this.smoke=[];this.flashes=[];this.shockwaves=[];
   }
   dispose() {
     this.clearEffects();

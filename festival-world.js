@@ -277,10 +277,12 @@ export class FestivalWorld {
     this.ball(head,fur,0,0,0,.59,.56,.50);
     this.ball(head,cream,0,-.21,.39,.38,.25,.30);
     this.ball(head,hoof,0,-.15,.64,.16,.08,.07);
+    const darkNose=this.mat(0x281814,{roughness:.35});
+    for(const ns of [-1,1]) this.ball(head,darkNose,ns*.062,-.155,.70,.028,.022,.02);
     this.tube(head,hoof,[[-.16,-.29,.64],[0,-.34,.68],[.16,-.29,.64]],.017);
     const mouth=this.ball(head,this.mat(0x4a232b),0,-.39,.65,.11,.024,.026);
     const whiteEye=this.basic(0xfbf5e9),irisMat=this.mat(0x4b2f1c,{roughness:.25}),sparkle=this.basic(0xffffff);
-    const eyes=[];
+    const eyes=[],ears=[];
     for(const s of [-1,1]) {
       this.ball(head,cream,s*.37,-.17,.35,.15,.11,.12);
       this.tube(head,hoof,[[s*.16,.26,.42],[s*.28,.31,.43],[s*.39,.25,.38]],.022);
@@ -289,7 +291,7 @@ export class FestivalWorld {
       this.ball(eye,irisMat,0,0,.042,.075,.09,.055);
       this.ball(eye,hoof,0,0,.066,.044,.055,.04);
       this.ball(eye,sparkle,-.024,.035,.086,.022,.022,.015);
-      const ear=this.ball(head,fur,s*.64,-.02,-.06,.30,.14,.15);ear.rotation.z=s*.22;
+      const ear=this.ball(head,fur,s*.64,-.02,-.06,.30,.14,.15);ear.rotation.z=s*.22;ears.push({ear,s});
       const inner=this.ball(head,this.mat(0xc88a78),s*.69,-.005,.058,.18,.082,.055);inner.rotation.z=s*.22;
       const curve=new T.CatmullRomCurve3([this.V(s*.30,.37,-.14),this.V(s*.43,.68,-.22),
         this.V(s*.46,.92,-.39),this.V(s*.41,1.0,-.48)]);
@@ -355,35 +357,38 @@ export class FestivalWorld {
     this.mcActor={root:goat,head,body,arms,elbows,legs,knees,eyes,mouth,mic};
     this.anim=(t,dt,s,m)=>{
       const arrival=m?smooth(t/1.4):1;
-      const bounce=m?Math.abs(Math.sin(t*3.8))*.07:0;
+      const walkX=m?Math.sin(t*.62)*1.25:0,walkZ=m?Math.cos(t*.62)*.42-.1:0;
+      const bounce=m?Math.abs(Math.sin(t*5.4))*.085:0;
+      goat.position.x=walkX*arrival;
       goat.position.y=bounce+Math.sin(arrival*Math.PI)*.32;
-      goat.position.z=-2.2*(1-arrival);goat.scale.setScalar(.74+arrival*.26);
-      goat.rotation.y=m?Math.sin(t*1.15)*.16:0;
-      hips.rotation.z=m?Math.sin(t*1.9)*.03:0;
-      body.rotation.x=m?.04+Math.sin(t*3.8)*.035:0;
-      body.rotation.y=m?Math.sin(t*1.7)*.10:0;
-      body.scale.y=1+(m?Math.sin(t*3.8)*.025:0);
-      tail.rotation.y=m?Math.sin(t*9)*.38:0;
-      head.rotation.x=m?Math.sin(t*3.4)*.08+Math.sin(t*7.5)*.02:0;
-      head.rotation.y=m?Math.sin(t*1.9)*.26+Math.sin(t*.7)*.08:0;
-      head.rotation.z=m?Math.sin(t*2.6)*.045:0;
+      goat.position.z=-2.2*(1-arrival)+walkZ*arrival;goat.scale.setScalar(.74+arrival*.26);
+      goat.rotation.y=m?Math.sin(t*.62+.45)*.32+Math.sin(t*1.4)*.09:0;
+      hips.rotation.z=m?Math.sin(t*2.7)*.04:0;
+      body.rotation.x=m?.05+Math.sin(t*5.4)*.04:0;
+      body.rotation.y=m?Math.sin(t*1.9)*.12:0;
+      body.scale.y=1+(m?Math.sin(t*5.4)*.03:0);
+      tail.rotation.y=m?Math.sin(t*9.5)*.42:0;
+      ears.forEach(e=>{e.ear.rotation.z=e.s*.22+(m?Math.sin(t*4.1+e.s)*.12:0);});
+      head.rotation.x=m?Math.sin(t*3.6)*.09+Math.sin(t*7.8)*.02:0;
+      head.rotation.y=m?Math.sin(t*2.0)*.28+Math.sin(t*.75)*.08:0;
+      head.rotation.z=m?Math.sin(t*2.7)*.05:0;
       // Tay phải (arms[1]) gập tự nhiên đưa micro ra trước ngực/vai phải, rõ nét và không che mặt.
-      arms[1].rotation.x=m?-.38+Math.sin(t*3.6)*.07:-.38;
+      arms[1].rotation.x=m?-.38+Math.sin(t*3.8)*.08:-.38;
       arms[1].rotation.z=.18;
-      elbows[1].rotation.x=m?-1.18+Math.sin(t*4.2)*.10:-1.18;
+      elbows[1].rotation.x=m?-1.18+Math.sin(t*4.4)*.11:-1.18;
       elbows[1].rotation.y=-.26;
       elbows[1].rotation.z=-.12;
-      // Tay trái (arms[0]) vẫy chào nhiệt tình cùng khuỷu tay gập linh hoạt.
-      const wave=m?.5+.5*Math.sin(t*2.8):0;
-      arms[0].rotation.x=-.42-wave*.55;
-      arms[0].rotation.z=-.24-wave*.85;
-      elbows[0].rotation.x=-.45-wave*.75;
-      elbows[0].rotation.z=m?Math.sin(t*5.6)*.18:0;
-      // Hai chân nhún nhịp nhàng theo trục X (trước-sau).
+      // Tay trái (arms[0]) vẫy chào & chỉ giới thiệu sân khấu linh hoạt.
+      const wave=m?.5+.5*Math.sin(t*3.0):0;
+      arms[0].rotation.x=-.42-wave*.58;
+      arms[0].rotation.z=-.24-wave*.88;
+      elbows[0].rotation.x=-.45-wave*.78;
+      elbows[0].rotation.z=m?Math.sin(t*5.8)*.20:0;
+      // Hai chân bước sải trước-sau sinh động theo nhịp đi quanh sân khấu.
       legs.forEach((hip,i)=>{
-        const step=m?Math.sin(t*3.8+i*Math.PI):0;
-        hip.rotation.x=step*.24;
-        knees[i].rotation.x=Math.max(0,-step*.38+.08);
+        const step=m?Math.sin(t*5.4+i*Math.PI):0;
+        hip.rotation.x=step*.36;
+        knees[i].rotation.x=Math.max(0,-step*.48+.10);
       });
       eyes.forEach(e=>e.scale.y=m&&t%3.3>3.15?.12:1);
       mouth.scale.y=.024*(m?.7+Math.abs(Math.sin(t*8.4))*.95:.7);
@@ -444,15 +449,19 @@ export class FestivalWorld {
     const darkWood=this.mat(0x4a241c,{roughness:.48}),roofTile=this.mat(0x6d1b20,{roughness:.38,metalness:.18});
     const stone=this.mat(0x655c69,{roughness:.66,metalness:.12});
 
-    // Đài Tưởng Niệm 3D trung tâm giữa hồ sen linh thiêng.
+    // Đài Tưởng Niệm 3D trung tâm giữa hồ sen linh thiêng (bục đá hoa cương bậc cấp & cánh sen vàng chạm khắc).
     const monument=this.group();monument.position.set(0,-.98,-6.2);
-    this.cone(monument,stone,0,.18,0,4.6,5.1,.36,8);
-    this.cone(monument,marble,0,.52,0,3.9,4.3,.34,8);
-    this.ring(monument,gold,0,.71,0,3.88,.045,true);
+    this.cone(monument,stone,0,.18,0,4.8,5.3,.36,12);
+    this.cone(monument,marble,0,.52,0,4.05,4.45,.34,12);
+    this.ring(monument,gold,0,.71,0,4.02,.05,true);
+    for(let lp=0;lp<12;lp++) {
+      const la=lp*TAU/12;
+      this.ball(monument,gold,Math.sin(la)*4.18,.48,Math.cos(la)*4.18,.22,.16,.12).rotation.y=la;
+    }
     // Bậc thềm và thảm đỏ nghi lễ hướng về phía trước.
     for(let step=0;step<4;step++) {
-      this.box(monument,marble,0,.1+step*.16,3.8-step*.52,2.6-.14*step,.16,.58);
-      this.box(monument,crimson,0,.19+step*.16,3.8-step*.52,1.5,.02,.56);
+      this.box(monument,marble,0,.1+step*.16,3.9-step*.52,2.7-.14*step,.16,.58);
+      this.box(monument,crimson,0,.19+step*.16,3.9-step*.52,1.5,.02,.56);
     }
     // Lan can đá hoa sen hai bên thềm.
     for(const s of [-1,1]) {
@@ -524,11 +533,14 @@ export class FestivalWorld {
     // Chùa Một Cột bên trái & Nhà Sàn gỗ Bác Hồ nép mình bên rặng tre bên phải.
     this.attachModel(this.root,'one-pillar-pagoda',{x:-7.6,y:-.98,z:-13.5,scale:5.6,ry:.38});
     const stilt=this.group();stilt.position.set(7.4,-.98,-12.2);stilt.rotation.y=-.42;
-    this.box(stilt,stone,0,.16,0,5.2,.32,3.4);
+    this.box(stilt,stone,0,.16,0,5.4,.32,3.6);
     for(const px of [-2.0,-.7,.7,2.0]) for(const pz of [-1.2,1.2]) this.cone(stilt,darkWood,px,1.2,pz,.10,.12,2.1,10);
-    this.box(stilt,darkWood,0,2.22,0,4.8,.16,3.0);
+    this.box(stilt,darkWood,0,2.22,0,5.0,.16,3.2);
     this.box(stilt,this.mat(0x8e5e3c,{roughness:.6}),0,2.95,0,4.2,1.35,2.5);
-    this.cone(stilt,roofTile,0,4.15,0,2.0,3.2,.95,4).rotation.y=Math.PI/4;
+    this.mesh(new T.PlaneGeometry(1.1,.68),this.basic(0xffcf7a),0,3.05,1.27,stilt);
+    this.box(stilt,darkWood,0,2.68,1.52,5.0,.08,.08);
+    this.box(stilt,darkWood,-1.4,1.2,1.65,.7,.14,1.1);
+    this.cone(stilt,roofTile,0,4.15,0,2.0,3.3,.95,4).rotation.y=Math.PI/4;
     this.attachModel(this.root,'potted-lucky-bamboo',{x:5.0,y:-.65,z:-9.8,scale:1.9});
     this.attachModel(this.root,'potted-lucky-bamboo',{x:9.4,y:-.65,z:-11.2,scale:2.1,ry:-.6});
 
@@ -556,19 +568,21 @@ export class FestivalWorld {
       const hl=this.attachModel(this.root,'white-lotus-flower',{x:lx,y:-.92,z:lz,scale:ls});
       if(hl) heroLotuses.push({hl,lx,lz,phase:lx*.7});
     }
-    // Cột cờ Tổ quốc bay phấp phới trang nghiêm.
-    this.cone(this.root,pole,5.5,2.2,-6.5,.06,.08,6.6,16);
-    this.ball(this.root,gold,5.5,5.58,-6.5,.17,.17,.17);
+    // Cột cờ Tổ quốc bằng đồng + bệ đá + lá cờ vải lụa gợn sóng gió tự nhiên.
+    this.cone(this.root,stone,5.5,-.72,-6.5,.55,.72,.52,8);
+    this.cone(this.root,pole,5.5,2.25,-6.5,.06,.085,6.8,16);
+    this.ring(this.root,gold,5.5,5.32,-6.5,.10,.02,true);
+    this.ball(this.root,gold,5.5,5.72,-6.5,.18,.18,.18);
     const tex=this.texture(384,256,(c,w,h)=>{
-      c.fillStyle='#cf1725';c.fillRect(0,0,w,h);c.fillStyle='#ffdc38';c.beginPath();
+      c.fillStyle='#d11726';c.fillRect(0,0,w,h);c.fillStyle='#ffe040';c.beginPath();
       for(let i=0;i<10;i++) {
         const a=-Math.PI/2+i*Math.PI/5,r=(i%2?.39:1)*h*.30;
         const x=w/2+Math.cos(a)*r,y=h/2+Math.sin(a)*r;i?c.lineTo(x,y):c.moveTo(x,y);
       }c.closePath();c.fill();
     });
-    const flagGeo=this.own(new T.PlaneGeometry(3.4,2.25,32,16));flagGeo.translate(1.7,0,0);
-    const flag=new T.Mesh(flagGeo,this.mat(0xffffff,{map:tex,side:T.DoubleSide,roughness:.76}));
-    flag.position.set(5.5,4.25,-6.5);this.root.add(flag);
+    const flagGeo=this.own(new T.PlaneGeometry(3.6,2.35,48,28));flagGeo.translate(1.8,0,0);
+    const flag=new T.Mesh(flagGeo,this.own(new T.MeshPhysicalMaterial({map:tex,side:T.DoubleSide,roughness:.52,clearcoat:.18})));
+    flag.position.set(5.5,4.35,-6.5);this.root.add(flag);
     const original=Float32Array.from(flagGeo.attributes.position.array),pads=[],petals=[],centers=[],bloom=[],lotusSeeds=[];
     for(let i=0;i<26;i++) {
       const x=(this.rand()-.5)*24,z=5-this.rand()*28;
@@ -634,8 +648,10 @@ export class FestivalWorld {
       petalMesh.instanceMatrix.needsUpdate=true;this.bloomDone=t>=7||!m;
       const pos=flagGeo.attributes.position;
       for(let i=0;i<pos.count;i++) {
-        const x=original[i*3],y=original[i*3+1],a=x/3.4;
-        pos.setXYZ(i,x,y+Math.sin(t*1.7+x*2)*.075*a*(m?1:0),Math.sin(x*2.5-t*2+y*.4)*.27*a*(m?1:0));
+        const x=original[i*3],y=original[i*3+1],a=Math.pow(x/3.6,.85);
+        const w1=Math.sin(x*2.4-t*4.2+y*.5)*.29,w2=Math.sin(x*5.2-t*7.4-y*1.4)*.08;
+        const dy=Math.sin(t*2.4+x*2.2)*.085-a*.08;
+        pos.setXYZ(i,x,y+dy*a*(m?1:0),(w1+w2)*a*(m?1:0));
       }
       pos.needsUpdate=true;flagGeo.computeVertexNormals();
       smokeSprites.forEach((s,i)=>{
@@ -839,89 +855,115 @@ export class FestivalWorld {
     const T=this.T,gold=this.gameStage(),pink=this.own(new T.MeshPhysicalMaterial({color:0xe77f91,
       roughness:.29,clearcoat:.52,clearcoatRoughness:.2}));
     const goldPigMat=this.own(new T.MeshPhysicalMaterial({color:0xf3c053,metalness:.85,roughness:.18,clearcoat:.85,emissive:0x4a2904,emissiveIntensity:.25}));
-    const hole=this.mat(0x1b1224),boardWood=this.mat(0x521d24,{roughness:.46,metalness:.14});
+    const wellDark=this.mat(0x110a18,{roughness:.92,side:T.DoubleSide}),boardWood=this.mat(0x521d24,{roughness:.44,metalness:.14});
     const {h,w}=this.screenSize();
-    this.box(this.root,boardWood,0,-h*.05,-1.15,w*.68,h*.56,.26);
-    this.box(this.root,gold,0,h*.23,-1.0,w*.70,.24,.08);
-    this.box(this.root,gold,0,-h*.33,-1.0,w*.70,.24,.08);
-    this.box(this.root,gold,-w*.345,-h*.05,-1.0,.24,h*.58,.08);
-    this.box(this.root,gold,w*.345,-h*.05,-1.0,.24,h*.58,.08);
-    const holes=[];
+    const rInit=this.state.pigRadius;
+    const holeR=Math.min(w*rInit.x*.88,h*rInit.y*.82);
+    // Mặt bảng gỗ có 9 lỗ tròn khoét xuyên 3D (Shape + holes) để heo trồi lên từ BÊN TRONG vòng tròn.
+    const bx0=-w*.35,bx1=w*.35,by0=-h*.36,by1=h*.26;
+    const boardShape=new T.Shape();
+    boardShape.moveTo(bx0,by0);boardShape.lineTo(bx1,by0);boardShape.lineTo(bx1,by1);boardShape.lineTo(bx0,by1);boardShape.closePath();
+    const holeCenters=[];
     for(let i=0;i<9;i++) {
-      const g=this.group();
-      this.mesh(new T.CircleGeometry(1,40),hole,0,0,0,g);
-      this.ring(g,gold,0,0,.015,1,.065);
-      holes.push(g);
+      const q=this.state.pigPos(i),hp=this.screen(q.x,q.y,0);
+      holeCenters.push(hp);
+      const holePath=new T.Path();
+      holePath.absarc(hp.x,hp.y,holeR,0,TAU,true);
+      boardShape.holes.push(holePath);
+    }
+    const boardGeo=this.own(new T.ExtrudeGeometry(boardShape,{depth:.46,bevelEnabled:true,bevelThickness:.05,bevelSize:.05,bevelSegments:2}));
+    this.mesh(boardGeo,boardWood,0,0,-.58);
+    this.box(this.root,gold,0,by1+.05,-.32,w*.72,.18,.62);
+    this.box(this.root,gold,0,by0-.05,-.32,w*.72,.18,.62);
+    this.box(this.root,gold,bx0-.05,(by0+by1)/2,-.32,.18,by1-by0+.28,.62);
+    this.box(this.root,gold,bx1+.05,(by0+by1)/2,-.32,.18,by1-by0+.28,.62);
+    const rims=[];
+    for(let i=0;i<9;i++) {
+      const hp=holeCenters[i],g=this.group();g.position.set(hp.x,hp.y,0);
+      // Ống hố tròn tối sâu phía sau bảng để che phần thân sau của heo nằm lọt trong hố.
+      const tube=this.mesh(new T.CylinderGeometry(holeR*.99,holeR*.92,1.65,32,1,false),wellDark,0,0,-1.35,g);
+      tube.rotation.x=Math.PI/2;
+      this.mesh(new T.CircleGeometry(holeR*.92,32),wellDark,0,0,-2.15,g);
+      const rim=this.ring(g,gold,0,0,-.06,holeR,.085,false);
+      rims.push(rim);
     }
     const pigs=Array.from({length:9},()=>{
       const root=this.group();
       const pinkBody=this.attachModel(root,'pink-ceramic-piggy-bank',{
-        scale:1.45,centerY:true,roughness:.26,clearcoat:.65,
+        scale:1.5,centerY:true,roughness:.24,clearcoat:.72,
         fallback:(ph)=>{this.ball(ph,pink,0,0,0,.55,.45,.45);}
       });
       const goldBody=this.attachModel(root,'pink-ceramic-piggy-bank',{
-        scale:1.45,centerY:true,tint:0xffcf5e,metalness:.88,roughness:.18,clearcoat:.9,
-        emissive:0x573104,emissiveIntensity:.35,
+        scale:1.55,centerY:true,tint:0xffd25e,metalness:.88,roughness:.16,clearcoat:.92,
+        emissive:0x6e3d06,emissiveIntensity:.45,
         fallback:(ph)=>{this.ball(ph,goldPigMat,0,0,0,.55,.45,.45);}
       });
-      goldBody.visible=false;
-      root.userData.pinkBody=pinkBody;root.userData.goldBody=goldBody;
+      const aura=this.ring(root,this.basic(0xffe168,{transparent:true,opacity:.85}),0,0,.22,.78,.035,false);
+      goldBody.visible=false;aura.visible=false;
+      root.userData.pinkBody=pinkBody;root.userData.goldBody=goldBody;root.userData.aura=aura;
       return root;
     });
     this.pigActors=pigs;
-    // Vồ gỗ Smithsonian lao xuống đập heo khi trúng đích + đồng tiền vàng văng lên!
+    // Vồ gỗ & hiệu ứng sóng sao nổ vàng khi đập trúng heo.
     const malletPivot=this.group();
     this.attachModel(malletPivot,'vintage-wooden-mallet',{
-      x:0,y:1.1,z:0,rz:Math.PI/2,scale:2.4,
+      x:0,y:1.15,z:0,rz:Math.PI/2,scale:2.55,
       fallback:(ph)=>{this.box(ph,boardWood,0,0,0,.4,.9,.4);}
     });
     malletPivot.visible=false;
-    const coinPop=Array.from({length:8},()=>{
-      const c=this.attachModel(this.root,'gold-coin',{scale:.42,centerY:true,metalness:.9,roughness:.18});
+    const hitStarMat=this.basic(0xffe46b,{transparent:true,opacity:0});
+    const hitStar=this.ring(this.root,hitStarMat,0,0,.85,1.2,.07,false);
+    const coinPop=Array.from({length:14},()=>{
+      const c=this.attachModel(this.root,'gold-coin',{scale:.48,centerY:true,metalness:.92,roughness:.16});
       if(c)c.visible=false;
       return c;
     });
     this.anim=(t,dt,s,m)=>{
       this.frontCamera();const {h,w}=this.screenSize(),r=s.pigRadius;
+      const cellR=Math.min(w*r.x*.88,h*r.y*.82);
       for(let i=0;i<9;i++) {
-        const q=s.pigPos(i),p=s.pigs[i],g=holes[i],obj=pigs[i];
-        g.position.copy(this.screen(q.x,q.y,-.55));g.scale.set(w*r.x*.85,h*r.y*.48,1);
+        const q=s.pigPos(i),p=s.pigs[i],obj=pigs[i];
         obj.visible=!!p?.up;
         if(!obj.visible) continue;
-        const k=Math.max(.02,Math.min(1,(s.t-p.born)*7,(p.until-s.t)*7));
-        const age=Math.max(0,s.t-p.born),pulse=m?Math.sin(t*6.4+i*2.2)*.14:0;
-        const leap=(m&&age<.8?Math.sin(Math.min(1,age/.8)*Math.PI)*.18:0)+
-          (m?.035+Math.abs(Math.sin(t*6.4+i*1.7))*.09:0);
+        const emerge=Math.min(1,(s.t-p.born)*6.5,(p.until-s.t)*6.5);
+        const pop=Math.max(.02,emerge*emerge*(3-2*emerge));
+        const pulse=m?Math.sin(t*7.2+i*2.2)*.14:0;
+        const hp=this.screen(q.x,q.y,0);
         if(obj.userData.gold!==p.gold) {
           obj.userData.pinkBody.visible=!p.gold;
           obj.userData.goldBody.visible=!!p.gold;
+          obj.userData.aura.visible=!!p.gold;
           obj.userData.gold=p.gold;
         }
-        obj.position.copy(this.screen(q.x,q.y+(k*.015)-leap-(m?Math.sin(t*8+i)*.022:0),.22));
-        const sc=Math.min(w*r.x,h*r.y)*1.28*k;
-        obj.scale.set(sc*(1-pulse*.35),sc*(1+pulse),sc);
-        obj.rotation.x=m?Math.sin(t*4.1+i)*.12:0;
-        obj.rotation.y=m?Math.sin(t*4.1+i)*.52:0;
-        obj.rotation.z=m?Math.sin(t*3.8+i*1.7)*.14:0;
+        if(p.gold) obj.userData.aura.rotation.z=m?t*3.5:0;
+        // Heo nằm gọn TRONG vòng tròn (x, y cố định tại tâm lỗ) và trồi thẳng ra theo trục Z từ bên trong hố!
+        obj.position.set(hp.x,hp.y+(m?Math.sin(t*8.5+i)*.06:0),-1.38+pop*1.46);
+        const sc=cellR*(.84+.14*pop);
+        obj.scale.set(sc*(1-pulse*.25),sc*(1+pulse*.32),sc);
+        obj.rotation.x=m?Math.sin(t*4.6+i)*.14:0;
+        obj.rotation.y=m?Math.sin(t*4.2+i)*.42:0;
+        obj.rotation.z=m?Math.sin(t*5.1+i*1.7)*.12:0;
       }
       const hitAge=s.t-(s.lastHitAt??-10);
-      if(m&&s.lastHitPigIndex>=0&&hitAge>=0&&hitAge<.42) {
-        const hp=s.pigPos(s.lastHitPigIndex);
+      if(m&&s.lastHitPigIndex>=0&&hitAge>=0&&hitAge<.46) {
+        const hp=s.pigPos(s.lastHitPigIndex),pos3=this.screen(hp.x,hp.y,.6);
         malletPivot.visible=true;
-        malletPivot.position.copy(this.screen(hp.x+.05,hp.y-.04,.75));
-        malletPivot.scale.setScalar(Math.min(h*.11,w*.14));
+        malletPivot.position.set(pos3.x+cellR*.25,pos3.y+cellR*.15,.95);
+        malletPivot.scale.setScalar(cellR*.82);
         const swing=Math.sin(Math.min(1,hitAge/.24)*Math.PI);
-        malletPivot.rotation.set(.45-swing*1.35,-.3,.45);
-        const cp=hitAge/.42;
+        malletPivot.rotation.set(.52-swing*1.45,-.28,.45);
+        const cp=hitAge/.46;
+        hitStar.position.set(pos3.x,pos3.y,.8);
+        hitStar.scale.setScalar(cellR*(.65+cp*1.35));
+        hitStarMat.opacity=(1-cp)*.95;
         coinPop.forEach((c,ci)=>{
           if(!c)return;c.visible=true;
           const ang=ci*TAU/coinPop.length;
-          const base=this.screen(hp.x,hp.y,.5);
-          c.position.set(base.x+Math.cos(ang)*cp*1.8,base.y+Math.sin(ang)*cp*1.2+Math.sin(cp*Math.PI)*1.1,base.z+cp);
-          c.rotation.y=t*7+ci;
+          c.position.set(pos3.x+Math.cos(ang)*cp*2.4,pos3.y+Math.sin(ang)*cp*1.6+Math.sin(cp*Math.PI)*1.4,pos3.z+cp*1.2);
+          c.rotation.y=t*9+ci;c.rotation.x=t*5;
         });
       } else {
-        malletPivot.visible=false;
+        malletPivot.visible=false;hitStarMat.opacity=0;
         coinPop.forEach(c=>{if(c)c.visible=false;});
       }
     };
@@ -1027,9 +1069,76 @@ export class FestivalWorld {
       b.castShadow=false;b.receiveShadow=false;beams.push({g,side});
     }
     const mist=driftingMist(this,[[-3.7,.45,-.7,2.8,1.2],[3.7,.45,-.7,2.8,1.2]]);
+    // Hai giàn pháo hoa 3D bắn liên tục lên bầu trời sau bục trao giải.
+    const fwShader=this.own(new T.ShaderMaterial({
+      uniforms:{uAge:{value:0},uLife:{value:2.6},uColor:{value:new T.Color(0xffcf60)},uCore:{value:new T.Color(0xfff0c0)},uPixel:{value:1}},
+      transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+      vertexShader:[
+        'attribute float aSeed,aLag,aInner;uniform float uAge,uLife,uPixel;varying float vAlpha,vInner,vSeed;',
+        'void main(){float t=max(0.0,uAge-aLag);float life=uLife*(.76+.28*aSeed);float p=clamp(t/life,0.0,1.0);',
+        'float travel=(1.0-exp(-.6*t))/.6;vec3 q=position*travel;q.y-=2.8*t*t;',
+        'vec4 mv=modelViewMatrix*vec4(q,1.0);gl_Position=projectionMatrix*mv;',
+        'gl_PointSize=clamp((3.4+3.8*aSeed)*uPixel*16.0/max(3.0,-mv.z)*(1.0-p*.35),1.5,18.0);',
+        'float twinkle=.72+.28*sin(t*30.0+aSeed*99.0);',
+        'vAlpha=step(aLag,uAge)*(1.0-smoothstep(.45,1.0,p))*twinkle*(1.0-aLag*1.8);vInner=aInner;vSeed=aSeed;}'
+      ].join('\n'),
+      fragmentShader:[
+        'uniform vec3 uColor,uCore;varying float vAlpha,vInner,vSeed;void main(){float r=length(gl_PointCoord-.5);',
+        'float a=exp(-r*r*18.0)*(1.0-smoothstep(.36,.5,r))*vAlpha;vec3 col=mix(uColor,uCore,vInner+.25*vSeed);',
+        'gl_FragColor=vec4(col*1.9,a);',
+        '#include <tonemapping_fragment>','#include <colorspace_fragment>','}'
+      ].join('\n')
+    }));
+    const awardPalette=[0xffb946,0xff4578,0x4fd2ff,0xffe47c,0xd57dff,0x52f7ba];
+    const launchers=[-1,1].map((side,li)=>{
+      this.cone(this.root,stone,side*4.8,-.48,-4.5,.28,.38,.75,14);
+      this.ring(this.root,gold,side*4.8,-.10,-4.5,.28,.04,true);
+      const count=this.space.quality===0?200:340,lags=4,n=count*lags;
+      const vel=new Float32Array(n*3),seed=new Float32Array(n),lag=new Float32Array(n),inner=new Float32Array(n);
+      for(let i=0;i<count;i++) {
+        const a=i*2.39996323,y=1-2*(i+.5)/count,r=Math.sqrt(1-y*y),inShell=i>count*.72?1:0;
+        const sp=(inShell?2.6:5.6)*(.8+this.rand()*.35),s=this.rand();
+        for(let j=0;j<lags;j++) {
+          const k=i*lags+j;vel.set([Math.cos(a)*r*sp,y*sp,Math.sin(a)*r*sp],k*3);
+          seed[k]=s;lag[k]=j*.04;inner[k]=inShell;
+        }
+      }
+      const bGeo=this.own(new T.BufferGeometry());
+      bGeo.setAttribute('position',new T.BufferAttribute(vel,3));
+      bGeo.setAttribute('aSeed',new T.BufferAttribute(seed,1));
+      bGeo.setAttribute('aLag',new T.BufferAttribute(lag,1));
+      bGeo.setAttribute('aInner',new T.BufferAttribute(inner,1));
+      const bMat=this.own(fwShader.clone());
+      const pts=new T.Points(bGeo,bMat);pts.frustumCulled=false;this.root.add(pts);
+      const rBall=this.ball(this.root,this.basic(0xffe188),side*4.8,0,-4.5,.11,.16,.11);
+      const bl=new T.PointLight(0xffb446,0,28);this.root.add(bl);
+      return {side,li,pts,bMat,rBall,bl,cycle:2.8};
+    });
     this.anim=(t,dt,s,m)=>{
       fountains(m?t:0);
       mist(t,m);
+      launchers.forEach(l=>{
+        const lt=m?(t+l.li*1.4)%l.cycle:-1,riseDur=.62;
+        if(lt<0){l.pts.visible=false;l.rBall.visible=false;l.bl.intensity=0;return;}
+        const slot=Math.floor((t+l.li*1.4)/l.cycle);
+        const targetX=l.side*(4.6+Math.sin(slot*2.3)*.75),targetY=5.4+Math.cos(slot*1.7)*.75,targetZ=-4.5;
+        if(lt<riseDur) {
+          const rp=lt/riseDur;
+          l.pts.visible=false;l.rBall.visible=true;l.bl.intensity=0;
+          l.rBall.position.set(l.side*4.8+(targetX-l.side*4.8)*rp,-.10+(targetY+.10)*rp,-4.5);
+        } else {
+          const age=lt-riseDur;
+          l.rBall.visible=false;l.pts.visible=true;
+          l.pts.position.set(targetX,targetY,targetZ);
+          l.bMat.uniforms.uAge.value=age;
+          l.bMat.uniforms.uPixel.value=this.space.renderer.getPixelRatio();
+          l.bMat.uniforms.uColor.value.setHex(awardPalette[(slot+l.li)%awardPalette.length]);
+          l.bMat.uniforms.uCore.value.setHex(awardPalette[(slot+l.li+2)%awardPalette.length]);
+          l.bl.position.set(targetX,targetY,targetZ);
+          l.bl.color.setHex(awardPalette[(slot+l.li)%awardPalette.length]);
+          l.bl.intensity=age<.55?80*(1-age/.55):0;
+        }
+      });
       cup.rotation.y=m?t*.75:0;
       laurel.rotation.x=m?Math.PI/2+Math.sin(t*1.2)*.25:Math.PI/2;
       beams.forEach(({g,side})=>{g.rotation.z=side*(.36+(m?Math.sin(t*.6)*.12:0));});
@@ -1119,11 +1228,41 @@ export class FestivalWorld {
         inst.push({obj,local,selected,style,shell:child.name==='shell'});
       }
     }
+    // 14 đèn lồng 3D thật cỡ lớn ở tiền cảnh bay liên tục từ dưới lên trên và có thể chạm vào.
+    const blessings=['Vạn sự như ý ✦','An khang thịnh vượng','Tấn tài tấn lộc','Sức khỏe dồi dào','Gia đình hạnh phúc','Bình an cả năm 2027'];
+    const interactiveLanterns=Array.from({length:14},(_,i)=>{
+      const g=this.group();
+      const copy=templates[i%4].clone(true);g.add(copy);
+      copy.scale.setScalar(1.38);
+      copy.traverse(child=>{if(child.isMesh&&child.name==='shell'){
+        child.material=paper.clone();child.material.color.set(hues[i%hues.length]);
+        child.material.emissiveIntensity=2.1;this.own(child.material);
+      }});
+      this.attachModel(g,'red-paper-lantern',{x:0,y:-.04,z:0,scale:.72,emissive:0xff581c,emissiveIntensity:1.35});
+      const touchRing=this.ring(g,this.basic(0xffe48a,{transparent:true,opacity:0}),0,.32,0,.78,.03,true);
+      g.userData={x:(i-6.5)*1.45+(i%2?.4:-.4),y0:((i*1.9)%12),z:4.8-(i%4)*2.2,speed:.75+(i%4)*.18,
+        phase:i*1.3,boost:0,blessing:blessings[i%blessings.length],touchRing};
+      return g;
+    });
+    const raycaster=new T.Raycaster();
+    this.touchLantern=(nx,ny)=>{
+      raycaster.setFromCamera({x:nx*2-1,y:-(ny*2-1)},this.space.camera);
+      const hits=raycaster.intersectObjects(interactiveLanterns,true);
+      if(!hits.length)return false;
+      let target=hits[0].object;
+      while(target&&!interactiveLanterns.includes(target))target=target.parent;
+      if(!target)return false;
+      target.userData.boost=1.0;
+      this.state.effect?.('wish');
+      this.state.feedback?.('✦ '+target.userData.blessing);
+      window.dispatchEvent(new CustomEvent('lantern-touch',{detail:target.userData.blessing}));
+      return true;
+    };
     const d=new T.Object3D(),matrix=new T.Matrix4();
     this.anim=(t,dt,s,m)=>{
       if(this.reflect)this.reflect.material.uniforms.uTime.value=m?t:0;
       seeds.forEach((v,i)=>{
-        const rise=(t*v.speed)%10.5,y=-2.35+((v.y+rise)%10.5);
+        const y=-3.2+((v.y+t*(m?v.speed:0)*1.35)%12.2);
         d.position.set(v.x+Math.sin(t*.24+v.phase)*.34,y,v.z);
         glowGeo.attributes.position.setXYZ(i,d.position.x,d.position.y+.30*v.scale,d.position.z);
         d.rotation.set(Math.sin(t*.18+v.phase)*.07,v.phase+t*.05,Math.sin(t*.2+v.phase)*.08);
@@ -1132,6 +1271,16 @@ export class FestivalWorld {
           const localIndex=part.selected.indexOf(i);
           matrix.multiplyMatrices(d.matrix,part.local);part.obj.setMatrixAt(localIndex,matrix);
         }
+      });
+      interactiveLanterns.forEach(g=>{
+        const u=g.userData;
+        if(u.boost>0)u.boost=Math.max(0,u.boost-dt*1.3);
+        const y=-3.4+((u.y0+(m?t*u.speed:0)+u.boost*1.6)%12.4);
+        g.position.set(u.x+Math.sin(t*.42+u.phase)*.38,y,u.z);
+        g.rotation.y=Math.sin(t*.48+u.phase)*.18+u.boost*2.2;
+        g.scale.setScalar(1+u.boost*.28);
+        u.touchRing.material.opacity=u.boost*.95;
+        u.touchRing.scale.setScalar(1+(1-u.boost)*.8);
       });
       glowGeo.attributes.position.needsUpdate=true;
       for(const {obj} of inst) obj.instanceMatrix.needsUpdate=true;
@@ -1146,14 +1295,14 @@ export class FestivalWorld {
       while(this.wishMeshes.length<s.wishes.length) {
         const i=this.wishMeshes.length,g=this.group();
         const style=i%4,copy=templates[style].clone(true);g.add(copy);
-        copy.scale.setScalar(1.22);copy.traverse(child=>{if(child.isMesh&&child.name==='shell'){
+        copy.scale.setScalar(1.36);copy.traverse(child=>{if(child.isMesh&&child.name==='shell'){
           child.material=paper.clone();child.material.color.set(hues[(i*3+2)%hues.length]);
-          child.material.emissiveIntensity=2.6;this.own(child.material);
+          child.material.emissiveIntensity=2.8;this.own(child.material);
         }});
-        this.attachModel(g,'red-paper-lantern',{x:0,y:-.05,z:0,scale:.72,emissive:0xff581c,emissiveIntensity:1.5});
+        this.attachModel(g,'red-paper-lantern',{x:0,y:-.05,z:0,scale:.78,emissive:0xff581c,emissiveIntensity:1.55});
         const tex=this.label(s.wishes[i].text,'#6e3829','#ffe3a0',512,100);
         const mat=this.basic(0xffffff,{map:tex});
-        this.mesh(new T.PlaneGeometry(1.35,.265),mat,0,.31,.39,g);
+        this.mesh(new T.PlaneGeometry(1.55,.30),mat,0,.34,.44,g);
         g.userData.wishText=s.wishes[i].text;g.userData.wishMat=mat;g.userData.born=t;g.userData.index=i;
         this.wishMeshes.push(g);
       }
@@ -1165,11 +1314,11 @@ export class FestivalWorld {
           g.userData.wishText=s.wishes[i].text;
         }
         const age=Math.max(0,t-g.userData.born),col=i%5;
-        g.position.set((col-2)*2.2+Math.sin(age*.4+i)*.28,-2.3+((age*.78)%10.2),4-(i%3)*1.35);
+        g.position.set((col-2)*1.8+Math.sin(age*.4+i)*.28,-2.8+((age*1.05)%11.5),4.5-(i%3)*1.1);
         g.rotation.y=Math.sin(t*.5+i)*.12;g.rotation.z=Math.sin(t*.62+i)*.035;
       });
       const view=s.id==='closing'?1:smooth(s.t/24);
-      this.camera(0,m?2.7+view*1.4:3.2,m?12+view*3:13,0,.4,-9,50);
+      this.camera(0,m?2.7+view*1.2:3.0,m?12.2+view*2.5:13,0,.9,-7,50);
     };
   }
   update(t,dt,state,reduced) {this.anim?.(t,dt,state,!reduced);this.fx?.update(state,reduced);}
